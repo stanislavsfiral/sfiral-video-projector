@@ -1,0 +1,3151 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>GIDEON + SFIRAL STUDIO v5.3 — 3D-проектор видео и топологии</title>
+    <style>
+        :root {
+            --bg-app: #090c12;
+            --bg-sidebar: #0f141e;
+            --bg-panel: #151c28;
+            --bg-control: #1c2536;
+            --bg-control-hover: #253147;
+            --border-subtle: #283449;
+            --primary: #38bdf8;
+            --primary-strong: #0284c7;
+            --primary-dim: rgba(56, 189, 248, 0.16);
+            --indigo: #818cf8;
+            --amber: #fbbf24;
+            --amber-dim: rgba(251, 191, 36, 0.15);
+            --emerald: #34d399;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #7c8da6;
+            --sidebar-width: 396px;
+            --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+            --font-mono: "JetBrains Mono", "Fira Code", Consolas, monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100vh;
+            height: 100dvh;
+            background: var(--bg-app);
+            color: var(--text-primary);
+            font-family: var(--font-ui);
+            overflow: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        body {
+            display: flex;
+            flex-direction: row;
+        }
+
+        /* ====================================================================
+           ЛЕВАЯ ПАНЕЛЬ УПРАВЛЕНИЯ (СВОРАЧИВАЕМАЯ И МАСШТАБИРУЕМАЯ ПО ШИРИНЕ)
+           ==================================================================== */
+        #sidebar {
+            width: var(--sidebar-width);
+            min-width: 260px;
+            max-width: 72vw;
+            height: 100%;
+            background: var(--bg-sidebar);
+            border-right: 1px solid var(--border-subtle);
+            padding: 14px 15px 22px 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 11px;
+            overflow-y: auto;
+            overflow-x: hidden;
+            z-index: 30;
+            flex-shrink: 0;
+            position: relative;
+            box-shadow: 6px 0 28px rgba(0, 0, 0, 0.45);
+            transition: width 0.2s ease, min-width 0.2s ease, padding 0.2s ease, opacity 0.18s ease;
+        }
+
+        body.resizing-sidebar #sidebar {
+            transition: none !important;
+            user-select: none;
+        }
+
+        #sidebar::-webkit-scrollbar {
+            width: 6px;
+        }
+        #sidebar::-webkit-scrollbar-thumb {
+            background: #283449;
+            border-radius: 3px;
+        }
+
+        body.ui-hidden #sidebar {
+            width: 0 !important;
+            min-width: 0 !important;
+            padding-left: 0 !important;
+            padding-right: 0 !important;
+            border-right: none !important;
+            opacity: 0;
+            pointer-events: none;
+            overflow: hidden;
+        }
+
+        /* Перетаскиваемый разделитель ширины панели на ПК */
+        #sidebar-resizer {
+            width: 9px;
+            height: 100%;
+            cursor: col-resize;
+            background: transparent;
+            position: relative;
+            z-index: 45;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-left: -4px;
+            margin-right: -4px;
+            touch-action: none;
+        }
+
+        #sidebar-resizer::before {
+            content: "";
+            width: 2px;
+            height: 100%;
+            background: transparent;
+            transition: background 0.15s ease;
+        }
+
+        #sidebar-resizer::after {
+            content: "⋮";
+            position: absolute;
+            width: 14px;
+            height: 44px;
+            border-radius: 6px;
+            background: var(--bg-control);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-muted);
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+            transition: all 0.15s ease;
+        }
+
+        #sidebar-resizer:hover::before,
+        body.resizing-sidebar #sidebar-resizer::before {
+            background: var(--primary);
+        }
+
+        #sidebar-resizer:hover::after,
+        body.resizing-sidebar #sidebar-resizer::after {
+            background: var(--primary-strong);
+            border-color: var(--primary);
+            color: #ffffff;
+            transform: scaleY(1.08);
+        }
+
+        body.ui-hidden #sidebar-resizer {
+            display: none;
+        }
+
+        /* Язычок разворачивания левой панели, когда она свёрнута */
+        #expand-sidebar-tab {
+            display: none;
+            position: fixed;
+            left: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 95;
+            background: rgba(15, 20, 30, 0.88);
+            backdrop-filter: blur(8px);
+            color: var(--primary);
+            border: 1px solid rgba(56, 189, 248, 0.5);
+            border-radius: 10px;
+            padding: 12px 9px;
+            font-family: var(--font-ui);
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55);
+            transition: all 0.18s ease;
+            writing-mode: vertical-rl;
+            text-orientation: mixed;
+            letter-spacing: 0.04em;
+        }
+
+        #expand-sidebar-tab:hover {
+            background: rgba(28, 37, 54, 0.98);
+            border-color: var(--primary);
+            color: #ffffff;
+            left: 12px;
+        }
+
+        body.ui-hidden #expand-sidebar-tab {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .floating-controls {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            z-index: 100;
+            display: flex;
+            gap: 7px;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+
+        .float-btn {
+            background: rgba(15, 20, 30, 0.82);
+            backdrop-filter: blur(8px);
+            color: var(--text-secondary);
+            border: 1px solid rgba(56, 189, 248, 0.38);
+            border-radius: 8px;
+            padding: 7px 11px;
+            font-family: var(--font-ui);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            touch-action: manipulation;
+            transition: all 0.18s ease;
+        }
+
+        .float-btn:hover {
+            color: #ffffff;
+            border-color: var(--primary);
+            background: rgba(28, 37, 54, 0.95);
+        }
+
+        .float-btn.info-float {
+            border-color: rgba(251, 191, 36, 0.5);
+            color: var(--amber);
+        }
+
+        .float-btn.info-float:hover {
+            background: rgba(251, 191, 36, 0.16);
+            border-color: var(--amber);
+            color: #fde68a;
+        }
+
+        .app-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border-subtle);
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            min-width: 0;
+        }
+
+        .brand-mark {
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(129, 140, 248, 0.22));
+            border: 1px solid rgba(56, 189, 248, 0.45);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--primary);
+            flex-shrink: 0;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 0.03em;
+            white-space: nowrap;
+        }
+
+        .sub {
+            font-size: 10.5px;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        .info-header-btn, .collapse-header-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            padding: 6px 9px;
+            border-radius: 8px;
+            font-size: 11.5px;
+            font-weight: 600;
+            cursor: pointer;
+            touch-action: manipulation;
+            transition: all 0.15s ease;
+        }
+
+        .info-header-btn {
+            background: var(--amber-dim);
+            border: 1px solid rgba(251, 191, 36, 0.5);
+            color: var(--amber);
+        }
+
+        .info-header-btn:hover {
+            background: rgba(251, 191, 36, 0.25);
+            border-color: var(--amber);
+            color: #fef3c7;
+        }
+
+        .collapse-header-btn {
+            background: var(--bg-control);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-secondary);
+        }
+
+        .collapse-header-btn:hover {
+            border-color: var(--primary);
+            color: #ffffff;
+            background: var(--bg-control-hover);
+        }
+
+        /* Выделенный верхний блок быстрого импорта и галереи моделей */
+        .hero-import-card {
+            background: linear-gradient(180deg, #172133 0%, #131a27 100%);
+            border: 1px solid rgba(56, 189, 248, 0.38);
+            border-radius: 10px;
+            padding: 11px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .repo-library-box {
+            background: #0d131f;
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .repo-library-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 11px;
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+
+        .repo-badge {
+            font-family: var(--font-mono);
+            font-size: 10px;
+            color: var(--emerald);
+            background: rgba(52, 211, 153, 0.12);
+            border: 1px solid rgba(52, 211, 153, 0.35);
+            border-radius: 4px;
+            padding: 1px 6px;
+        }
+
+        .repo-select-row {
+            display: flex;
+            align-items: stretch;
+            gap: 6px;
+        }
+
+        .model-select {
+            flex: 1;
+            min-width: 0;
+            min-height: 38px;
+            padding: 7px 10px;
+            background: var(--bg-control);
+            color: var(--text-primary);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            font-family: var(--font-ui);
+            font-size: 12.5px;
+            font-weight: 500;
+            outline: none;
+            cursor: pointer;
+            transition: border-color 0.15s ease;
+        }
+
+        .model-select:focus, .model-select:hover {
+            border-color: var(--primary);
+        }
+
+        .nav-step-btn {
+            width: 38px;
+            min-height: 38px;
+            flex-shrink: 0;
+            background: var(--bg-control);
+            color: var(--text-secondary);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            touch-action: manipulation;
+            transition: all 0.15s ease;
+        }
+
+        .nav-step-btn:hover {
+            background: var(--bg-control-hover);
+            border-color: var(--primary);
+            color: #ffffff;
+        }
+
+        .hero-cta-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            min-height: 40px;
+            padding: 9px 12px;
+            border-radius: 8px;
+            background: linear-gradient(135deg, #0ea5e9 0%, #4f46e5 100%);
+            border: 1px solid rgba(186, 230, 253, 0.45);
+            color: #ffffff;
+            font-size: 12.5px;
+            font-weight: 700;
+            line-height: 1.25;
+            text-align: center;
+            cursor: pointer;
+            touch-action: manipulation;
+            box-shadow: 0 4px 16px rgba(14, 165, 233, 0.28);
+            transition: transform 0.12s ease, box-shadow 0.15s ease, filter 0.15s ease;
+        }
+
+        .hero-cta-btn:hover {
+            filter: brightness(1.08);
+            box-shadow: 0 6px 20px rgba(14, 165, 233, 0.4);
+            transform: translateY(-1px);
+        }
+
+        .hero-cta-btn:active {
+            transform: translateY(0);
+        }
+
+        .profiler-card {
+            background: var(--bg-panel);
+            border: 1px solid var(--border-subtle);
+            border-radius: 10px;
+            padding: 9px 11px;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+        }
+
+        .profiler-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 11px;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--text-secondary);
+            font-weight: 500;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .dot-live {
+            width: 7px;
+            height: 7px;
+            flex-shrink: 0;
+            border-radius: 50%;
+            background: var(--emerald);
+            box-shadow: 0 0 8px rgba(52, 211, 153, 0.65);
+        }
+
+        .profiler-metrics {
+            display: flex;
+            gap: 7px;
+            font-family: var(--font-mono);
+            font-size: 10px;
+            color: var(--text-primary);
+            font-variant-numeric: tabular-nums;
+            flex-shrink: 0;
+        }
+
+        .profiler-metrics span b {
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .trig-badge {
+            color: var(--primary);
+            font-weight: 700;
+        }
+
+        .trig-badge.full-mode {
+            color: var(--amber);
+        }
+
+        #perf-canvas {
+            width: 100%;
+            height: 22px;
+            background: #0b0f17;
+            border: 1px solid var(--border-subtle);
+            border-radius: 5px;
+            display: block;
+        }
+
+        .panel {
+            background: var(--bg-panel);
+            border: 1px solid var(--border-subtle);
+            border-radius: 10px;
+            padding: 11px;
+        }
+
+        .panel-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 9px;
+            gap: 6px;
+        }
+
+        .panel-title {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 11.5px;
+            font-weight: 700;
+            letter-spacing: 0.01em;
+            color: var(--text-primary);
+            min-width: 0;
+        }
+
+        .panel-title svg {
+            color: var(--primary);
+            flex-shrink: 0;
+        }
+
+        .panel-tag {
+            font-family: var(--font-mono);
+            font-size: 10px;
+            color: var(--text-muted);
+            background: #0e131d;
+            padding: 2px 6px;
+            border-radius: 4px;
+            border: 1px solid var(--border-subtle);
+            flex-shrink: 0;
+        }
+
+        .btn, .file-label {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            width: 100%;
+            min-width: 0;
+            min-height: 36px;
+            padding: 7px 9px;
+            margin-top: 7px;
+            background: var(--bg-control);
+            color: var(--text-secondary);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            font-family: var(--font-ui);
+            font-size: 11.5px;
+            font-weight: 500;
+            line-height: 1.25;
+            text-align: center;
+            overflow-wrap: break-word;
+            word-wrap: break-word;
+            cursor: pointer;
+            touch-action: manipulation;
+            transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .btn:first-of-type, .file-label:first-of-type {
+            margin-top: 0;
+        }
+
+        .btn:hover, .file-label:hover {
+            background: var(--bg-control-hover);
+            border-color: #475569;
+            color: #ffffff;
+        }
+
+        .btn.active-btn {
+            background: linear-gradient(180deg, rgba(56, 189, 248, 0.24) 0%, rgba(99, 102, 241, 0.2) 100%);
+            border-color: var(--primary);
+            color: #ffffff;
+            font-weight: 600;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 12px rgba(56, 189, 248, 0.15);
+        }
+
+        .btn.warn-btn {
+            background: var(--amber-dim);
+            border-color: var(--amber);
+            color: #fde68a;
+            font-weight: 600;
+        }
+
+        .btn-grid-4 {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 6px;
+        }
+
+        .btn-grid-4 .btn {
+            margin-top: 0;
+            padding: 7px 4px;
+            font-size: 11.5px;
+        }
+
+        .btn-grid-2 {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 7px;
+        }
+
+        .btn-grid-2 .btn, .btn-grid-2 .file-label {
+            margin-top: 0;
+            font-size: 11.5px;
+            padding: 7px 7px;
+        }
+
+        .sub-label {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin: 9px 0 5px 0;
+            font-weight: 600;
+        }
+
+        input[type="file"] { display: none; }
+
+        #scope-canvas {
+            width: 100%;
+            height: 36px;
+            margin-top: 8px;
+            background: #0b0f17;
+            border: 1px solid var(--border-subtle);
+            border-radius: 6px;
+            display: block;
+        }
+
+        .slider-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .slider-item {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .slider-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+            font-size: 11.5px;
+            color: var(--text-secondary);
+        }
+
+        .slider-val {
+            font-family: var(--font-mono);
+            color: var(--primary);
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+            flex-shrink: 0;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 22px;
+            margin: 0;
+            background: transparent;
+            outline: none;
+            accent-color: var(--primary);
+            cursor: pointer;
+        }
+
+        #stage {
+            flex: 1;
+            min-width: 0;
+            min-height: 0;
+            position: relative;
+            overflow: hidden;
+            background: radial-gradient(circle at center, #111827 0%, #07090f 100%);
+        }
+
+        #rain-canvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        #webgl-container {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+        }
+
+        /* Модальное окно справки */
+        #info-modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 200;
+            background: rgba(5, 8, 14, 0.8);
+            backdrop-filter: blur(6px);
+            align-items: center;
+            justify-content: center;
+            padding: 14px;
+        }
+
+        #info-modal-backdrop.open {
+            display: flex;
+        }
+
+        .info-modal {
+            max-width: 590px;
+            width: 100%;
+            max-height: 86dvh;
+            overflow-y: auto;
+            background: #121824;
+            border: 1px solid rgba(56, 189, 248, 0.45);
+            border-radius: 14px;
+            padding: 18px 20px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+            color: var(--text-primary);
+        }
+
+        .info-modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-bottom: 11px;
+            border-bottom: 1px solid var(--border-subtle);
+            margin-bottom: 12px;
+            gap: 8px;
+        }
+
+        .info-modal-header h2 {
+            margin: 0;
+            font-size: 15.5px;
+            color: var(--primary);
+        }
+
+        .close-modal-btn {
+            background: var(--bg-control);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-primary);
+            border-radius: 7px;
+            padding: 6px 11px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .close-modal-btn:hover {
+            border-color: var(--primary);
+            color: #ffffff;
+        }
+
+        .info-section {
+            margin-bottom: 12px;
+            background: #171f2e;
+            border: 1px solid var(--border-subtle);
+            border-radius: 9px;
+            padding: 11px 12px;
+        }
+
+        .info-section h3 {
+            margin: 0 0 6px 0;
+            font-size: 13px;
+            color: var(--amber);
+        }
+
+        .info-section p, .info-section li {
+            margin: 0;
+            font-size: 12.5px;
+            line-height: 1.5;
+            color: var(--text-secondary);
+        }
+
+        .info-section ul {
+            margin: 4px 0 0 0;
+            padding-left: 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .kbd {
+            display: inline-block;
+            padding: 1px 6px;
+            font-family: var(--font-mono);
+            font-size: 11px;
+            background: #0b0f17;
+            border: 1px solid #334155;
+            border-radius: 4px;
+            color: var(--primary);
+        }
+
+        #offline-banner {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 50;
+            max-width: 540px;
+            width: 90%;
+            background: rgba(15, 20, 30, 0.96);
+            border: 1px solid var(--amber);
+            border-radius: 10px;
+            padding: 16px 18px;
+            font-size: 12.5px;
+            line-height: 1.5;
+            color: var(--text-primary);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+        }
+
+        #offline-banner h3 {
+            margin: 0 0 8px 0;
+            font-size: 14px;
+            color: var(--amber);
+        }
+
+        #offline-banner pre {
+            background: #0a0c0f;
+            border: 1px solid var(--border-subtle);
+            border-radius: 6px;
+            padding: 10px;
+            font-family: var(--font-mono);
+            font-size: 11px;
+            overflow-x: auto;
+            color: var(--primary);
+            margin: 8px 0 0 0;
+        }
+
+        /* ====================================================================
+           МОБИЛЬНАЯ АДАПТАЦИЯ (СМАРТФОНЫ И ПЛАНШЕТЫ <= 768px)
+           ==================================================================== */
+        @media (max-width: 768px) {
+            body {
+                flex-direction: column-reverse;
+            }
+
+            #sidebar-resizer {
+                display: none !important;
+            }
+
+            #sidebar {
+                width: 100% !important;
+                min-width: 100% !important;
+                max-width: 100% !important;
+                height: 49vh;
+                height: 49dvh;
+                border-right: none;
+                border-top: 1px solid var(--border-subtle);
+                padding: 10px 11px 28px 11px;
+                box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.5);
+                -webkit-overflow-scrolling: touch;
+            }
+
+            body.ui-hidden #sidebar {
+                height: 0 !important;
+                padding-top: 0 !important;
+                padding-bottom: 0 !important;
+                border-top: none !important;
+            }
+
+            #stage {
+                width: 100%;
+                height: 51vh;
+                height: 51dvh;
+            }
+
+            body.ui-hidden #stage {
+                height: 100vh;
+                height: 100dvh;
+            }
+
+            #expand-sidebar-tab {
+                left: 50%;
+                top: auto;
+                bottom: 12px;
+                transform: translateX(-50%);
+                writing-mode: horizontal-tb;
+                padding: 10px 18px;
+                border-radius: 20px;
+            }
+
+            #expand-sidebar-tab:hover {
+                left: 50%;
+            }
+
+            .floating-controls {
+                top: 8px;
+                right: 8px;
+                gap: 6px;
+            }
+
+            .float-btn {
+                padding: 6px 9px;
+                font-size: 11px;
+            }
+        }
+
+        @media (max-width: 460px) {
+            .btn-grid-4 {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 6px;
+            }
+
+            .btn-grid-2 {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 6px;
+            }
+
+            .btn, .file-label {
+                font-size: 11px;
+                padding: 7px 6px;
+                min-height: 38px;
+            }
+
+            .hero-cta-btn {
+                font-size: 12px;
+                padding: 10px 10px;
+            }
+        }
+
+        @media (max-width: 340px) {
+            .btn-grid-2, .btn-grid-4 {
+                grid-template-columns: minmax(0, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <button id="expand-sidebar-tab" title="Развернуть панель управления">▶ Панель управления</button>
+
+    <div class="floating-controls">
+        <button id="open-info-float-btn" class="float-btn info-float" title="Открыть инструкцию по работе со студией">? Справка</button>
+        <button id="toggle-ui-btn" class="float-btn" title="Свернуть или развернуть панель управления (клавиша H)">Свернуть меню [H]</button>
+    </div>
+
+    <aside id="sidebar">
+        <div class="app-header">
+            <div class="brand">
+                <div class="brand-mark">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                        <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                        <line x1="12" y1="22.08" x2="12" y2="12"></line>
+                    </svg>
+                </div>
+                <div>
+                    <h1>GIDEON · SFIRAL STUDIO</h1>
+                    <div class="sub">3D-проектор видео · v5.3</div>
+                </div>
+            </div>
+            <div class="header-actions">
+                <button id="open-info-btn" class="info-header-btn" title="Как пользоваться студией">? Инфо</button>
+                <button id="collapse-sidebar-btn" class="collapse-header-btn" title="Свернуть левую панель">◀ Свернуть</button>
+            </div>
+        </div>
+
+        <!-- БИБЛИОТЕКА МОДЕЛЕЙ GITHUB PAGES + ЗАГРУЗКА С УСТРОЙСТВА -->
+        <div class="hero-import-card">
+            <div class="repo-library-box">
+                <div class="repo-library-header">
+                    <span>📦 Модели в репозитории (models/)</span>
+                    <span id="repo-models-count" class="repo-badge">поиск...</span>
+                </div>
+                <div class="repo-select-row">
+                    <button id="prev-preset-btn" class="nav-step-btn" title="Предыдущая модель из папки models/">◀</button>
+                    <select id="preset-model-select" class="model-select" title="Выберите 3D-модель, загруженную в папку models/ на GitHub Pages">
+                        <option value="">— Встроенные примитивы (Куб / Сфера / Тор) —</option>
+                    </select>
+                    <button id="next-preset-btn" class="nav-step-btn" title="Следующая модель из папки models/">▶</button>
+                </div>
+            </div>
+
+            <label class="hero-cta-btn" title="Загрузить файл .JSON, .OBJ, .GLB или .STL с телефона или компьютера">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="17 8 12 3 7 8"></polyline>
+                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                </svg>
+                <span id="model-file-label">Загрузить свою модель (JSON, OBJ, GLB, STL)</span>
+                <input type="file" id="model-input" accept=".json,.obj,.glb,.gltf,.stl">
+            </label>
+
+            <div class="btn-grid-2">
+                <label class="file-label" title="Основной видеопоток, проецируемый на 3D-модель">
+                    <span id="video-file-label">🎬 Видео №1 (MP4)</span>
+                    <input type="file" id="video-input" accept="video/*">
+                </label>
+                <label class="file-label" title="Дополнительный видеопоток для матричных ячеек">
+                    <span id="video-b-file-label">🎞 Видео №2 (MP4)</span>
+                    <input type="file" id="video-b-input" accept="video/*">
+                </label>
+            </div>
+
+            <div class="btn-grid-2">
+                <button class="btn" id="play-btn">⏯ Пауза / Пуск</button>
+                <button class="btn" id="auto-orbit-btn">🔄 Вращение: ВЫКЛ</button>
+            </div>
+        </div>
+
+        <div class="profiler-card">
+            <div class="profiler-top">
+                <div class="status-indicator">
+                    <span class="dot-live"></span>
+                    <span id="mode-label">Объект: Куб</span>
+                </div>
+                <div class="profiler-metrics">
+                    <span><b>FPS</b> <span id="fps-val">60</span></span>
+                    <span><b>FT</b> <span id="ms-val">0.0</span>ms</span>
+                    <span><b>TRIS</b> <span id="tris-val">0</span></span>
+                    <span id="trig-badge" class="trig-badge">-50%</span>
+                </div>
+            </div>
+            <canvas id="perf-canvas" width="350" height="22" title="График времени рендера кадра (мс, шкала 0–60 мс)"></canvas>
+        </div>
+
+        <section class="panel">
+            <div class="panel-header">
+                <div class="panel-title">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                    </svg>
+                    <span>1. Фигура и способ наложения видео</span>
+                </div>
+                <span class="panel-tag">3D И UV</span>
+            </div>
+
+            <div class="btn-grid-4">
+                <button id="show-cube-btn" class="btn active-btn">Куб</button>
+                <button id="show-sphere-btn" class="btn">Сфера</button>
+                <button id="show-torus-btn" class="btn">Тор</button>
+                <button id="hide-3d-btn" class="btn">Без 3D</button>
+            </div>
+
+            <div class="sub-label">Режим наложения видео (скрытие швов):</div>
+            <div class="btn-grid-2">
+                <button id="proj-uv-btn" class="btn active-btn" title="Каждая грань куба или UV-развёртка модели отображает полный кадр">По граням / UV</button>
+                <button id="proj-triplanar-btn" class="btn" title="Профессиональная трёхпроекционная развёртка Triplanar с зеркальным стыком — полностью убирает швы на сфере, торе и сложных 3D-моделях">Без швов (Triplanar)</button>
+                <button id="proj-sphere-btn" class="btn" title="Круговая панорама 360° с зеркальной сшивкой края">Сфера 360° (без шва)</button>
+                <button id="proj-front-btn" class="btn" title="Проекция только на переднюю сторону модели">Только спереди</button>
+            </div>
+
+            <div class="btn-grid-2" style="margin-top: 7px;">
+                <button id="profile-ribbon-btn" class="btn active-btn" title="Широкая лента для JSON-модели из конструктора">Форма JSON: Лента</button>
+                <button id="profile-tube-btn" class="btn" title="Круглая трубка для JSON-модели из конструктора">Форма JSON: Трубка</button>
+            </div>
+
+            <button id="toggle-solidify-btn" class="btn" style="margin-top: 7px;" title="Добавляет вторую оболочку с толщиной для плоских .OBJ и .STL моделей">Объёмная толщина (OBJ/STL): ВЫКЛ</button>
+
+            <div class="slider-item" style="margin-top: 9px;">
+                <div class="slider-meta">
+                    <span>Толщина модели (лента / стенки)</span>
+                    <span class="slider-val" id="val-thickness">6.0</span>
+                </div>
+                <input type="range" id="thickness-slider" min="0.5" max="24.0" step="0.5" value="6.0">
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-header">
+                <div class="panel-title">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+                    </svg>
+                    <span>2. Рельеф видео и расчёт Сфирали</span>
+                </div>
+                <span class="panel-tag" id="ab-status-tag">256×512 (50%)</span>
+            </div>
+
+            <div class="slider-group">
+                <div class="slider-item">
+                    <div class="slider-meta">
+                        <span>Выдавливание видеорельефа (0 = ровно)</span>
+                        <span class="slider-val" id="val-disp">0.00</span>
+                    </div>
+                    <input type="range" id="disp-slider" min="0" max="1.4" step="0.05" value="0.00">
+                </div>
+
+                <div class="btn-grid-2">
+                    <button id="ab-sfiral-btn" class="btn active-btn" title="Расчёт половины поля и антисимметричная сборка r(-s) = -r(s)">Сфираль: 50% расчёта</button>
+                    <button id="ab-classic-btn" class="btn" title="Полный независимый расчёт каждого пикселя без симметрии">Классика: 100% расчёта</button>
+                </div>
+
+                <button id="gpu-stress-btn" class="btn" title="Включает 24 гармоники Сфирали на пиксель для проверки разницы нагрузки GPU">Тест нагрузки GPU (24 гармоники): ВЫКЛ</button>
+
+                <div class="slider-item">
+                    <div class="slider-meta">
+                        <span>Сжатие по высоте (k_z)</span>
+                        <span class="slider-val" id="val-kz">1.00</span>
+                    </div>
+                    <input type="range" id="kz-slider" min="0.5" max="1.6" step="0.0001" value="1.0000">
+                    <div class="btn-grid-2" style="margin-top: 5px;">
+                        <button class="btn" id="kz-square-btn">Пропорция куба (7/9)</button>
+                        <button class="btn active-btn" id="kz-nom-btn">Без сжатия (1.00)</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-header">
+                <div class="panel-title">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                        <polyline points="2 17 12 22 22 17"></polyline>
+                        <polyline points="2 12 12 17 22 12"></polyline>
+                    </svg>
+                    <span>3. Поверхность и видеоэффекты</span>
+                </div>
+                <span class="panel-tag">ШЕЙДЕРЫ</span>
+            </div>
+
+            <div class="btn-grid-2">
+                <button id="shader-0" class="btn active-btn">Обычное видео</button>
+                <button id="shader-1" class="btn">Сетка топологии</button>
+                <button id="shader-2" class="btn">Карта глубины</button>
+                <button id="shader-3" class="btn">Карта нормалей</button>
+            </div>
+            <div class="btn-grid-2" style="margin-top: 7px;">
+                <button id="fx-rgb-btn" class="btn">3D-сдвиг цветов</button>
+                <button id="fx-scan-btn" class="btn">Эффект старого ТВ</button>
+                <button id="fx-pixel-btn" class="btn">Пикселизация</button>
+                <button id="fx-swirl-btn" class="btn">Сфиральный вихрь</button>
+            </div>
+            <button id="fx-invert-btn" class="btn" style="margin-top: 7px;">Негатив (инверсия цветов)</button>
+
+            <div class="slider-item" style="margin-top: 9px;">
+                <div class="slider-meta">
+                    <span>Сила видеоэффектов</span>
+                    <span class="slider-val" id="val-fx-amt">0.55</span>
+                </div>
+                <input type="range" id="fx-amt-slider" min="0" max="1" step="0.05" value="0.55">
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-header">
+                <div class="panel-title">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="3" width="7" height="7"></rect>
+                        <rect x="14" y="3" width="7" height="7"></rect>
+                        <rect x="14" y="14" width="7" height="7"></rect>
+                        <rect x="3" y="14" width="7" height="7"></rect>
+                    </svg>
+                    <span>4. Смешивание двух видео и фон</span>
+                </div>
+                <span class="panel-tag" id="comp-cells-tag">ЯЧЕЕК: 0</span>
+            </div>
+
+            <div class="btn-grid-2">
+                <button class="btn active-btn" id="comp-mode-none">Одно видео (чисто)</button>
+                <button class="btn" id="comp-mode-second">Вставки из Видео №2</button>
+                <button class="btn" id="comp-mode-split">Две стороны (L / R)</button>
+                <button class="btn" id="comp-mode-invert">Зеркальные ячейки</button>
+            </div>
+
+            <canvas id="scope-canvas" width="350" height="36" title="Осциллограф яркости видеопотока"></canvas>
+
+            <div class="slider-group" style="margin-top: 8px;">
+                <div class="slider-item">
+                    <div class="slider-meta">
+                        <span>Размер ячеек матрицы</span>
+                        <span class="slider-val" id="val-comp-cell">24px / 55%</span>
+                    </div>
+                    <input type="range" id="comp-cell-slider" min="14" max="64" step="2" value="24">
+                </div>
+
+                <div class="slider-item">
+                    <div class="slider-meta">
+                        <span>Заполнение ячейками</span>
+                        <span class="slider-val" id="val-comp-density">0.55</span>
+                    </div>
+                    <input type="range" id="comp-density-slider" min="0.1" max="1.0" step="0.05" value="0.55">
+                </div>
+
+                <div class="slider-item">
+                    <div class="slider-meta">
+                        <span>Скорость фоновых символов</span>
+                        <span class="slider-val" id="val-rain">1.2x / 75%</span>
+                    </div>
+                    <input type="range" id="rain-speed" min="0.2" max="3.0" step="0.1" value="1.2">
+                </div>
+            </div>
+
+            <div class="btn-grid-2" style="margin-top: 9px;">
+                <button class="btn active-btn" id="toggle-rain-btn">Фоновый поток: ВКЛ</button>
+                <button class="btn" id="reset-cam-btn">Сбросить камеру</button>
+            </div>
+        </section>
+    </aside>
+
+    <!-- ПЕРЕТАСКИВАЕМЫЙ РАЗДЕЛИТЕЛЬ ДЛЯ ИЗМЕНЕНИЯ ШИРИНЫ ЛЕВОЙ ПАНЕЛИ НА ПК -->
+    <div id="sidebar-resizer" title="Потяните влево/вправо, чтобы уменьшить или расширить панель (двойной клик — сброс ширины)"></div>
+
+    <main id="stage">
+        <canvas id="rain-canvas"></canvas>
+        <div id="webgl-container"></div>
+
+        <!-- МОДАЛЬНОЕ ОКНО ИНСТРУКЦИИ / СПРАВКИ -->
+        <div id="info-modal-backdrop">
+            <div class="info-modal" role="dialog" aria-modal="true" aria-labelledby="info-modal-title">
+                <div class="info-modal-header">
+                    <h2 id="info-modal-title">Справка по GIDEON · SFIRAL STUDIO v5.3</h2>
+                    <button id="close-info-btn" class="close-modal-btn">Закрыть [Esc]</button>
+                </div>
+
+                <div class="info-section">
+                    <h3>1. Как добавить свои 3D-модели на GitHub Pages</h3>
+                    <ul>
+                        <li>Создайте в репозитории папку <code>models/</code> рядом с <code>index.html</code> и загрузите туда любые файлы <code>.glb</code>, <code>.obj</code>, <code>.stl</code> или <code>.json</code>.</li>
+                        <li>Студия при открытии на GitHub Pages сама найдёт все файлы в папке <code>models/</code> через GitHub API и добавит их в выпадающий список сверху (работает и на ПК, и на телефоне).</li>
+                        <li>По желанию можно положить в <code>models/models.json</code> список с красивыми названиями, например: <code>[{"name":"Сфираль","file":"sfiral.json"}]</code>.</li>
+                    </ul>
+                </div>
+
+                <div class="info-section">
+                    <h3>2. Режимы наложения видео и скрытие швов</h3>
+                    <ul>
+                        <li><b>По граням / UV:</b> каждая из 6 граней куба или UV-развёртка готовой 3D-модели показывает полный кадр без растяжения.</li>
+                        <li><b>Без швов (Triplanar):</b> профессиональная 3-осевая проекция с зеркальной стыковкой краёв — полностью убирает вертикальный шов на сфере, торе и скачанных 3D-моделях без UV.</li>
+                        <li><b>Сфера 360° (без шва):</b> круговая сферическая развёртка с зеркальной сшивкой границ.</li>
+                    </ul>
+                </div>
+
+                <div class="info-section">
+                    <h3>3. Управление панелью на компьютере и смартфоне</h3>
+                    <ul>
+                        <li><b>Ширина панели (ПК):</b> потяните разделитель с точками <code>⋮</code> влево/вправо; двойной клик вернёт исходную ширину.</li>
+                        <li><b>Сворачивание:</b> кнопка <b>«◀ Свернуть»</b> или клавиша <span class="kbd">H</span>. На телефоне панель удобно прокручивается пальцем снизу.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div id="offline-banner">
+            <h3>Не загружены библиотеки Three.js (нет интернета и нет папки libs/)</h3>
+            <div>Браузер не смог скачать <code>three.min.js</code> из сети и не нашёл локальную копию в папке <code>libs/</code> рядом с этим HTML-файлом.</div>
+            <div style="margin-top:6px;">При наличии интернета выполните один раз в папке проекта для автономного запуска:</div>
+            <pre>mkdir libs
+curl -L https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js -o libs\three.min.js
+curl -L https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js -o libs\OrbitControls.js
+curl -L https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/OBJLoader.js -o libs\OBJLoader.js
+curl -L https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js -o libs\GLTFLoader.js
+curl -L https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/STLLoader.js -o libs\STLLoader.js</pre>
+        </div>
+    </main>
+
+    <video id="video-stream" loop muted playsinline style="display:none;"></video>
+    <video id="video-stream-b" loop muted playsinline style="display:none;"></video>
+
+    <script>
+        // ====================================================================
+        // АВТОНОМНЫЙ ЗАГРУЗЧИК THREE.JS (СНАЧАЛА ЛОКАЛЬНАЯ ПАПКА libs/, ЗАТЕМ CDN)
+        // ====================================================================
+        function loadScriptWithFallback(localSrc, cdnSrc) {
+            return new Promise((resolve, reject) => {
+                const sLocal = document.createElement('script');
+                sLocal.src = localSrc;
+                sLocal.onload = () => resolve(localSrc);
+                sLocal.onerror = () => {
+                    const sCdn = document.createElement('script');
+                    sCdn.src = cdnSrc;
+                    sCdn.onload = () => resolve(cdnSrc);
+                    sCdn.onerror = () => reject(new Error(`Не удалось загрузить ${localSrc} и ${cdnSrc}`));
+                    document.head.appendChild(sCdn);
+                };
+                document.head.appendChild(sLocal);
+            });
+        }
+
+        async function bootstrapThreeEngine() {
+            try {
+                await loadScriptWithFallback(
+                    'libs/three.min.js',
+                    'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'
+                );
+                await Promise.all([
+                    loadScriptWithFallback(
+                        'libs/OrbitControls.js',
+                        'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js'
+                    ),
+                    loadScriptWithFallback(
+                        'libs/OBJLoader.js',
+                        'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/OBJLoader.js'
+                    ),
+                    loadScriptWithFallback(
+                        'libs/GLTFLoader.js',
+                        'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js'
+                    ),
+                    loadScriptWithFallback(
+                        'libs/STLLoader.js',
+                        'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/STLLoader.js'
+                    )
+                ]);
+                initStudioApp();
+            } catch (err) {
+                console.error(err);
+                document.getElementById('offline-banner').style.display = 'block';
+            }
+        }
+
+        function initStudioApp() {
+            // ================================================================
+            // МОДАЛЬНОЕ ОКНО СПРАВКИ, СВОРАЧИВАНИЕ И РЕСАЙЗ ЛЕВОЙ ПАНЕЛИ
+            // ================================================================
+            const infoBackdrop = document.getElementById('info-modal-backdrop');
+            function openInfoModal() { infoBackdrop.classList.add('open'); }
+            function closeInfoModal() { infoBackdrop.classList.remove('open'); }
+
+            document.getElementById('open-info-btn').onclick = openInfoModal;
+            document.getElementById('open-info-float-btn').onclick = openInfoModal;
+            document.getElementById('close-info-btn').onclick = closeInfoModal;
+            infoBackdrop.onclick = (e) => {
+                if (e.target === infoBackdrop) closeInfoModal();
+            };
+
+            const sidebar = document.getElementById('sidebar');
+            const resizer = document.getElementById('sidebar-resizer');
+            const toggleUiBtn = document.getElementById('toggle-ui-btn');
+            const collapseSidebarBtn = document.getElementById('collapse-sidebar-btn');
+            const expandSidebarTab = document.getElementById('expand-sidebar-tab');
+
+            function syncViewportSize() {
+                window.dispatchEvent(new Event('resize'));
+            }
+
+            function setSidebarCollapsed(collapsed) {
+                document.body.classList.toggle('ui-hidden', collapsed);
+                toggleUiBtn.textContent = collapsed ? 'Развернуть меню [H]' : 'Свернуть меню [H]';
+                syncViewportSize();
+                setTimeout(syncViewportSize, 220);
+            }
+
+            function toggleSidebarUI() {
+                const nextCollapsed = !document.body.classList.contains('ui-hidden');
+                setSidebarCollapsed(nextCollapsed);
+            }
+
+            toggleUiBtn.onclick = toggleSidebarUI;
+            collapseSidebarBtn.onclick = () => setSidebarCollapsed(true);
+            expandSidebarTab.onclick = () => setSidebarCollapsed(false);
+
+            let isResizingSidebar = false;
+            const DEFAULT_SIDEBAR_W = 396;
+            const MIN_SIDEBAR_W = 260;
+
+            resizer.addEventListener('pointerdown', (e) => {
+                if (window.innerWidth <= 768) return;
+                isResizingSidebar = true;
+                document.body.classList.add('resizing-sidebar');
+                resizer.setPointerCapture(e.pointerId);
+            });
+
+            resizer.addEventListener('pointermove', (e) => {
+                if (!isResizingSidebar) return;
+                const maxW = Math.max(320, Math.floor(window.innerWidth * 0.72));
+                const nextW = Math.min(maxW, Math.max(MIN_SIDEBAR_W, e.clientX));
+                document.documentElement.style.setProperty('--sidebar-width', `${nextW}px`);
+                sidebar.style.width = `${nextW}px`;
+                syncViewportSize();
+            });
+
+            function stopSidebarResize(e) {
+                if (!isResizingSidebar) return;
+                isResizingSidebar = false;
+                document.body.classList.remove('resizing-sidebar');
+                if (e && e.pointerId !== undefined) {
+                    try { resizer.releasePointerCapture(e.pointerId); } catch (_) {}
+                }
+                syncViewportSize();
+            }
+
+            resizer.addEventListener('pointerup', stopSidebarResize);
+            resizer.addEventListener('pointercancel', stopSidebarResize);
+            resizer.addEventListener('dblclick', () => {
+                document.documentElement.style.setProperty('--sidebar-width', `${DEFAULT_SIDEBAR_W}px`);
+                sidebar.style.width = `${DEFAULT_SIDEBAR_W}px`;
+                syncViewportSize();
+            });
+
+            window.addEventListener('keydown', (e) => {
+                if (e.code === 'Escape' && infoBackdrop.classList.contains('open')) {
+                    closeInfoModal();
+                    return;
+                }
+                if (e.code === 'KeyH' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'SELECT') {
+                    toggleSidebarUI();
+                }
+            });
+
+            // ================================================================
+            // 0. SFIRAL MATRIX RAIN COMPOSITOR v6.1 — Zero-Allocation Addressing
+            // ================================================================
+            class SfiralLayerCompositor {
+                constructor(width = 512, height = 512) {
+                    this.width = width;
+                    this.height = height;
+                    this.antisymMode = true;
+
+                    this.SPEC = Object.freeze({
+                        R0: 70.0,
+                        H0: 180.0,
+                        U0: 0.8,
+                        NODES_S: Object.freeze([
+                            -1.00000000, -0.96739951, -0.35393708, -0.01630025,
+                             0.00000000,
+                             0.01630025,  0.35393708,  0.96739951,  1.00000000
+                        ])
+                    });
+
+                    this.bufferA = this._createBuffer(width, height);
+                    this.bufferB = this._createBuffer(width, height);
+                    this.output  = this._createBuffer(width, height);
+                    this._scratchA32 = new Uint32Array(width * height);
+
+                    this.cellSize = 24;
+                    this.cols = [];
+                    this._rebuildColumns(this.cellSize);
+
+                    this.stats = {
+                        activeCells: 0,
+                        totalCells: 0,
+                        modifiedPixels: 0,
+                        totalPixels: width * height
+                    };
+                }
+
+                _createBuffer(w, h) {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+                    return { canvas, ctx };
+                }
+
+                _evalRightHalf(u) {
+                    const { R0, H0, U0 } = this.SPEC;
+                    let x, y;
+                    if (u <= U0) {
+                        const a = 2.5 * Math.PI * u;
+                        x = R0 * Math.cos(a);
+                        y = R0 * Math.sin(a);
+                    } else {
+                        const a = 5.0 * Math.PI * (u - U0);
+                        x = 0.5 * R0 * (1.0 + Math.cos(a));
+                        y = 0.5 * R0 * Math.sin(a);
+                    }
+                    const z = 0.5 * H0 * (1.0 - u);
+                    return [x / R0, y / R0, z / (0.5 * H0)];
+                }
+
+                _rebuildColumns(cellSize) {
+                    this.cellSize = cellSize;
+                    const colCount = Math.ceil(this.width / cellSize);
+                    const rowCount = Math.ceil(this.height / cellSize);
+                    this.cols = new Array(colCount);
+
+                    if (this.antisymMode) {
+                        const halfCols = Math.ceil(colCount / 2);
+                        for (let k = 0; k < halfCols; k++) {
+                            const s = halfCols > 1 ? k / (halfCols - 1) : 0;
+                            const u = 1.0 - s;
+                            const [nx, ny, nz] = this._evalRightHalf(u);
+
+                            let nodeBoost = 0;
+                            for (let n = 0; n < this.SPEC.NODES_S.length; n++) {
+                                const dist = Math.abs(s - this.SPEC.NODES_S[n]);
+                                if (dist < 0.08) nodeBoost = Math.max(nodeBoost, 1.0 - dist / 0.08);
+                            }
+
+                            const speed = 10.0 + Math.abs(nx * 14.0 + ny * 9.0) + nodeBoost * 6.0;
+                            const phase = Math.abs(Math.sin(nx * 12.7 + nz * 7.3)) * rowCount * 1.5;
+                            const length = Math.max(4, Math.round(6 + Math.abs(ny) * 14 + nodeBoost * 8));
+                            const priority = Math.abs(Math.cos(nx * 5.1 - ny * 4.3 + nodeBoost));
+
+                            const rightIdx = Math.floor(colCount / 2) + k;
+                            if (rightIdx < colCount) {
+                                this.cols[rightIdx] = {
+                                    index: rightIdx, s: +s, chirality: 1, speed, phase, length, priority, isSTransition: s <= 0.2
+                                };
+                            }
+
+                            const leftIdx = Math.floor(colCount / 2) - 1 - k;
+                            if (leftIdx >= 0) {
+                                this.cols[leftIdx] = {
+                                    index: leftIdx, s: -s, chirality: -1, speed: speed * 0.92,
+                                    phase: (phase + rowCount * 0.5) % (rowCount * 1.5),
+                                    length, priority: 1.0 - priority * 0.65, isSTransition: s <= 0.2
+                                };
+                            }
+                        }
+                    } else {
+                        for (let c = 0; c < colCount; c++) {
+                            const s = colCount > 1 ? (c / (colCount - 1)) * 2.0 - 1.0 : 0;
+                            const absS = Math.abs(s);
+                            const signS = s >= 0 ? 1 : -1;
+                            const [rx, ry, rz] = this._evalRightHalf(1.0 - absS);
+                            const nx = rx * signS, ny = ry * signS, nz = rz * signS;
+
+                            let nodeBoost = 0;
+                            for (let n = 0; n < this.SPEC.NODES_S.length; n++) {
+                                const dist = Math.abs(s - this.SPEC.NODES_S[n]);
+                                if (dist < 0.08) nodeBoost = Math.max(nodeBoost, 1.0 - dist / 0.08);
+                            }
+
+                            const speed = 10.0 + Math.abs(nx * 14.0 + ny * 9.0) + nodeBoost * 6.0;
+                            const phase = Math.abs(Math.sin(nx * 12.7 + nz * 7.3)) * rowCount * 1.5;
+                            const length = Math.max(4, Math.round(6 + Math.abs(ny) * 14 + nodeBoost * 8));
+                            const priority = Math.abs(Math.cos(nx * 5.1 - ny * 4.3 + nodeBoost));
+
+                            this.cols[c] = {
+                                index: c, s, chirality: signS, speed: signS > 0 ? speed : speed * 0.92,
+                                phase, length, priority, isSTransition: absS <= 0.2
+                            };
+                        }
+                    }
+                }
+
+                _drawSourceFit(ctx, source, fitMode = 'cover') {
+                    const vw = source.videoWidth || source.width || this.width;
+                    const vh = source.videoHeight || source.height || this.height;
+                    const scale = fitMode === 'contain'
+                        ? Math.min(this.width / vw, this.height / vh)
+                        : Math.max(this.width / vw, this.height / vh);
+
+                    const dw = vw * scale;
+                    const dh = vh * scale;
+                    const dx = (this.width - dw) * 0.5;
+                    const dy = (this.height - dh) * 0.5;
+
+                    ctx.fillStyle = '#090b0e';
+                    ctx.fillRect(0, 0, this.width, this.height);
+                    ctx.drawImage(source, dx, dy, dw, dh);
+                }
+
+                _drawFallbackStreamB(ctx, timeSec) {
+                    const w = this.width, h = this.height;
+                    const grad = ctx.createLinearGradient(0, 0, w, h);
+                    const shift = (Math.sin(timeSec * 1.2) + 1) * 0.5;
+                    grad.addColorStop(0, '#0f2936');
+                    grad.addColorStop(shift, '#1e3a8a');
+                    grad.addColorStop(1, '#0284c7');
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(0, 0, w, h);
+
+                    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+                    const stripeStep = 45;
+                    const offset = (timeSec * 80) % stripeStep;
+                    for (let y = -stripeStep + offset; y < h; y += stripeStep) {
+                        ctx.fillRect(0, y, w, 16);
+                    }
+
+                    ctx.save();
+                    ctx.fillStyle = '#f1f5f9';
+                    ctx.font = '600 22px monospace';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('STREAM B // SFIRAL', w * 0.5, h * 0.5);
+                    ctx.restore();
+                }
+
+                renderFrame(sourceA, videoB, recipe, timeSec = 0) {
+                    const mode = recipe.mode || 'second_video';
+                    const density = recipe.density ?? 0.55;
+                    const fitMode = recipe.videoFit || 'cover';
+
+                    if (mode === 'none' || density <= 0.001) {
+                        if (sourceA) this._drawSourceFit(this.output.ctx, sourceA, fitMode);
+                        this.stats.activeCells = 0;
+                        this.stats.modifiedPixels = 0;
+                        return this.output.canvas;
+                    }
+
+                    const cellSize = Math.max(12, Math.min(80, Math.round(recipe.cellSize ?? 24)));
+                    if (cellSize !== this.cellSize) this._rebuildColumns(cellSize);
+
+                    const speedMult = recipe.speed ?? 1.0;
+                    const headGlow = recipe.headGlow ?? 0.35;
+
+                    if (sourceA) this._drawSourceFit(this.bufferA.ctx, sourceA, fitMode);
+
+                    const imgDataA = this.bufferA.ctx.getImageData(0, 0, this.width, this.height);
+                    const dst8 = imgDataA.data;
+                    const dst32 = new Uint32Array(dst8.buffer);
+
+                    let srcA32 = null;
+                    if (mode !== 'second_video') {
+                        this._scratchA32.set(dst32);
+                        srcA32 = this._scratchA32;
+                    }
+
+                    let srcB32 = null;
+                    if (mode === 'second_video' || mode === 'chiral_split') {
+                        if (videoB && videoB.readyState >= 2) this._drawSourceFit(this.bufferB.ctx, videoB, fitMode);
+                        else this._drawFallbackStreamB(this.bufferB.ctx, timeSec);
+                        const imgDataB = this.bufferB.ctx.getImageData(0, 0, this.width, this.height);
+                        srcB32 = new Uint32Array(imgDataB.data.buffer);
+                    }
+
+                    const colCount = this.cols.length;
+                    const rowCount = Math.ceil(this.height / cellSize);
+                    const w = this.width, h = this.height;
+                    let activeCellsCount = 0, modifiedPxCount = 0;
+
+                    for (let c = 0; c < colCount; c++) {
+                        const col = this.cols[c];
+                        if (!col || col.priority > density) continue;
+
+                        const cycleLen = rowCount + col.length + 6;
+                        const headRow = Math.floor((col.phase + timeSec * col.speed * speedMult) % cycleLen);
+                        const tailStart = headRow - col.length;
+                        const x0 = c * cellSize;
+                        const x1 = Math.min(w, x0 + cellSize);
+                        const innerX1 = Math.max(x0 + 1, x1 - 1);
+
+                        for (let r = Math.max(0, tailStart); r <= Math.min(rowCount - 1, headRow); r++) {
+                            activeCellsCount++;
+                            const isHead = (r === headRow);
+                            const y0 = r * cellSize;
+                            const y1 = Math.min(h, y0 + cellSize);
+                            const innerY1 = Math.max(y0 + 1, y1 - 1);
+                            const useVideoB = (mode === 'second_video') || (mode === 'chiral_split' && col.chirality > 0);
+
+                            for (let py = y0; py < innerY1; py++) {
+                                const dstRowOffset = py * w;
+                                const invPy = y0 + (innerY1 - 1 - (py - y0));
+                                const srcRowOffset = useVideoB ? dstRowOffset : (invPy * w);
+
+                                for (let px = x0; px < innerX1; px++) {
+                                    const dstIdx = dstRowOffset + px;
+                                    if (useVideoB && srcB32) {
+                                        dst32[dstIdx] = srcB32[dstIdx];
+                                    } else if (srcA32) {
+                                        const invPx = x0 + (innerX1 - 1 - (px - x0));
+                                        dst32[dstIdx] = srcA32[srcRowOffset + invPx];
+                                    }
+
+                                    if (isHead && headGlow > 0) {
+                                        const byteIdx = dstIdx * 4;
+                                        const boost = Math.round(140 * headGlow);
+                                        dst8[byteIdx]     = Math.min(255, dst8[byteIdx] + Math.round(boost * 0.4));
+                                        dst8[byteIdx + 1] = Math.min(255, dst8[byteIdx + 1] + Math.round(boost * 0.85));
+                                        dst8[byteIdx + 2] = Math.min(255, dst8[byteIdx + 2] + boost);
+                                    }
+                                    modifiedPxCount++;
+                                }
+                            }
+                        }
+                    }
+
+                    this.output.ctx.putImageData(imgDataA, 0, 0);
+                    this.stats.activeCells = activeCellsCount;
+                    this.stats.totalCells = colCount * rowCount;
+                    this.stats.modifiedPixels = modifiedPxCount;
+                    return this.output.canvas;
+                }
+            }
+
+            // ================================================================
+            // 1. ФОНОВЫЙ СФИРАЛЬНЫЙ ПОТОК (КАНОНИЧЕСКАЯ СПЕЦИФИКАЦИЯ v3.1)
+            // ================================================================
+            const stage = document.getElementById('stage');
+            const rainCanvas = document.getElementById('rain-canvas');
+            const rCtx = rainCanvas.getContext('2d');
+            const SPEC = Object.freeze({ R0: 70.0, H0: 180.0, U0: 0.8 });
+
+            function evalRightHalfNorm(u) {
+                let x, y;
+                if (u <= SPEC.U0) {
+                    const a = 2.5 * Math.PI * u;
+                    x = Math.cos(a);
+                    y = Math.sin(a);
+                } else {
+                    const a = 5.0 * Math.PI * (u - SPEC.U0);
+                    x = 0.5 * (1.0 + Math.cos(a));
+                    y = 0.5 * Math.sin(a);
+                }
+                return [x, y];
+            }
+
+            const glyphChars = '01SFIRALΔΩΞΨλκz∑∂∇<>|/\\*+=-';
+            const cellSize = 22;
+            let rainCols = [], rainEnabled = true, rainSpeed = 1.2, rainDensity = 0.75;
+
+            function resizeRainCanvas() {
+                rainCanvas.width = Math.max(1, stage.clientWidth);
+                rainCanvas.height = Math.max(1, stage.clientHeight);
+                const colCount = Math.ceil(rainCanvas.width / cellSize);
+                const rowCount = Math.ceil(rainCanvas.height / cellSize);
+                const halfCols = Math.ceil(colCount / 2);
+                rainCols = new Array(colCount);
+
+                for (let k = 0; k < halfCols; k++) {
+                    const s = halfCols > 1 ? k / (halfCols - 1) : 0;
+                    const [nx, ny] = evalRightHalfNorm(1.0 - s);
+                    const speed = 8.0 + Math.abs(nx * 10.0 + ny * 7.0);
+                    const length = Math.max(5, Math.round(7 + Math.abs(ny) * 12));
+                    const phase = Math.abs(Math.sin(nx * 11.3 + ny * 5.7)) * rowCount * 1.4;
+                    const priority = Math.abs(Math.cos(nx * 4.7 - ny * 3.9));
+
+                    const rIdx = Math.floor(colCount / 2) + k;
+                    if (rIdx < colCount) rainCols[rIdx] = { s: +s, speed, length, phase, priority };
+
+                    const lIdx = Math.floor(colCount / 2) - 1 - k;
+                    if (lIdx >= 0) {
+                        rainCols[lIdx] = {
+                            s: -s, speed: speed * 0.93, length,
+                            phase: (phase + rowCount * 0.45) % (rowCount * 1.4),
+                            priority: 1.0 - priority * 0.6
+                        };
+                    }
+                }
+            }
+
+            function drawMatrixRain(timeSec, rowCount) {
+                rCtx.clearRect(0, 0, rainCanvas.width, rainCanvas.height);
+                if (!rainEnabled) return;
+                rCtx.font = `600 ${cellSize - 4}px "JetBrains Mono", monospace`;
+                rCtx.textAlign = 'center';
+                rCtx.textBaseline = 'middle';
+
+                for (let c = 0; c < rainCols.length; c++) {
+                    const col = rainCols[c];
+                    if (!col || col.priority > rainDensity) continue;
+                    const cycle = rowCount + col.length + 5;
+                    const headRow = Math.floor((col.phase + timeSec * col.speed * rainSpeed) % cycle);
+                    const tailRow = headRow - col.length;
+                    const x = c * cellSize + cellSize * 0.5;
+
+                    for (let r = Math.max(0, tailRow); r <= Math.min(rowCount - 1, headRow); r++) {
+                        const life = 1.0 - (headRow - r) / col.length;
+                        const isHead = (r === headRow);
+                        const y = r * cellSize + cellSize * 0.5;
+                        const charSeed = Math.abs(Math.floor(Math.sin((c * 73 + r * 37 + Math.floor(timeSec * 10 * rainSpeed)) * 12.9898) * 43758.5453));
+                        const glyph = glyphChars[charSeed % glyphChars.length];
+
+                        if (isHead) rCtx.fillStyle = '#f1f5f9';
+                        else if (col.s < 0) rCtx.fillStyle = `rgba(56, 189, 248, ${(life * 0.42).toFixed(2)})`;
+                        else rCtx.fillStyle = `rgba(129, 140, 248, ${(life * 0.34).toFixed(2)})`;
+                        rCtx.fillText(glyph, x, y);
+                    }
+                }
+            }
+
+            // ================================================================
+            // 2. THREE.JS СЦЕНА + АППАРАТНЫЙ ПОЛУБУФЕР GPU 256×512 (v3.1)
+            // ================================================================
+            const webglContainer = document.getElementById('webgl-container');
+            const scene = new THREE.Scene();
+            const camera = new THREE.PerspectiveCamera(46, Math.max(1, stage.clientWidth) / Math.max(1, stage.clientHeight), 0.05, 1000);
+            camera.position.set(0, 1.4, 14.5);
+
+            const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+            renderer.setSize(Math.max(1, stage.clientWidth), Math.max(1, stage.clientHeight));
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.setClearColor(0x000000, 0);
+            webglContainer.appendChild(renderer.domElement);
+
+            const controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.06;
+
+            const video = document.getElementById('video-stream');
+            const videoB = document.getElementById('video-stream-b');
+            const vCanvas = document.createElement('canvas');
+            const vCtx = vCanvas.getContext('2d', { willReadFrequently: true });
+            vCanvas.width = 256; vCanvas.height = 256;
+
+            let hasUserVideo = false, hasUserVideoB = false;
+
+            function updateFallbackVideo(timeSec) {
+                const w = vCanvas.width, h = vCanvas.height;
+                const grad = vCtx.createLinearGradient(0, 0, w, h);
+                const shift = (Math.sin(timeSec * 1.2) + 1) * 0.5;
+                grad.addColorStop(0, '#0f172a');
+                grad.addColorStop(shift, '#1e3a8a');
+                grad.addColorStop(1, '#0284c7');
+                vCtx.fillStyle = grad;
+                vCtx.fillRect(0, 0, w, h);
+
+                vCtx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+                vCtx.lineWidth = 4;
+                const step = 36, off = (timeSec * 65) % step;
+                for (let y = -step + off; y < h; y += step) {
+                    vCtx.beginPath(); vCtx.moveTo(0, y); vCtx.lineTo(w, y); vCtx.stroke();
+                }
+                vCtx.fillStyle = '#f8fafc';
+                vCtx.font = '600 20px monospace';
+                vCtx.textAlign = 'center';
+                vCtx.fillText('SFIRAL FX STREAM', w * 0.5, h * 0.52);
+            }
+
+            const compositor = new SfiralLayerCompositor(512, 512);
+            const compositorTex = new THREE.CanvasTexture(compositor.output.canvas);
+            compositorTex.minFilter = THREE.LinearFilter;
+            compositorTex.magFilter = THREE.LinearFilter;
+            compositorTex.wrapS = THREE.RepeatWrapping;
+            compositorTex.wrapT = THREE.RepeatWrapping;
+
+            let compositorMode = 'none', compCellSize = 24, compDensity = 0.55;
+
+            const rtParams = {
+                minFilter: THREE.LinearFilter,
+                magFilter: THREE.LinearFilter,
+                format: THREE.RGBAFormat,
+                type: THREE.UnsignedByteType,
+                depthBuffer: false,
+                stencilBuffer: false
+            };
+            const rtHalfField = new THREE.WebGLRenderTarget(256, 512, rtParams);
+            const rtFullField = new THREE.WebGLRenderTarget(512, 512, rtParams);
+
+            const fieldPassUniforms = {
+                uTime: { value: 0.0 },
+                uAntisymMode: { value: 1 },
+                uFxAmount: { value: 0.55 },
+                uFxSwirl: { value: 0.0 },
+                uFxPixel: { value: 0.0 },
+                uFxScan: { value: 0.0 },
+                uStressHarmonics: { value: 0 }
+            };
+
+            const FIELD_PASS_VERTEX = `
+                varying vec2 vUv;
+                void main() {
+                    vUv = uv;
+                    gl_Position = vec4(position.xy, 0.0, 1.0);
+                }
+            `;
+
+            const FIELD_PASS_FRAGMENT = `
+                precision highp float;
+                uniform float uTime;
+                uniform int uAntisymMode;
+                uniform float uFxAmount;
+                uniform float uFxSwirl;
+                uniform float uFxPixel;
+                uniform float uFxScan;
+                uniform int uStressHarmonics;
+                varying vec2 vUv;
+
+                const float SFIRAL_U0 = 0.8;
+                const float PI = 3.14159265;
+                const float ZERO_BIAS = 128.0 / 255.0;
+
+                vec2 evalSfiralRightHalf2D(float u) {
+                    if (u <= SFIRAL_U0) {
+                        float a = 2.5 * PI * u;
+                        return vec2(cos(a), sin(a));
+                    } else {
+                        float a = 5.0 * PI * (u - SFIRAL_U0);
+                        return vec2(0.5 * (1.0 + cos(a)), 0.5 * sin(a));
+                    }
+                }
+
+                void main() {
+                    vec2 p;
+                    if (uAntisymMode == 1) {
+                        p = vec2(vUv.x * 0.5, vUv.y - 0.5);
+                    } else {
+                        p = vUv - 0.5;
+                    }
+
+                    vec2 deltaUv = vec2(0.0);
+                    float scanMod = 1.0;
+
+                    if (uFxSwirl > 0.5) {
+                        float r = length(p);
+                        float sNorm = clamp(r * 2.0, 0.0, 1.0);
+                        vec2 sfiralCurve = evalSfiralRightHalf2D(1.0 - sNorm);
+
+                        float angle = uFxAmount * 4.5 * exp(-r * 3.2) + sin(uTime * 1.6) * uFxAmount * 0.6;
+                        float sn = sin(angle);
+                        float cs = cos(angle);
+                        vec2 swirled = vec2(p.x * cs - p.y * sn, p.x * sn + p.y * cs);
+                        float branchSign = (uAntisymMode == 1 || p.x >= 0.0) ? 1.0 : -1.0;
+                        swirled += branchSign * (sfiralCurve - vec2(1.0, 0.0)) * (uFxAmount * 0.12 * exp(-r * 2.0));
+                        deltaUv += (swirled - p);
+                    }
+
+                    if (uFxPixel > 0.5) {
+                        vec2 uvCur = p + 0.5 + deltaUv;
+                        float cells = mix(96.0, 18.0, uFxAmount);
+                        vec2 quantized = (floor(uvCur * cells) + 0.5) / cells;
+                        deltaUv += (quantized - uvCur);
+                    }
+
+                    if (uFxScan > 0.5) {
+                        float yCoord = (uAntisymMode == 1) ? abs(p.y) : (p.y + 0.5);
+                        float scanline = 0.78 + 0.22 * sin(yCoord * 240.0 + uTime * 14.0);
+                        float rollBand = 0.92 + 0.08 * sin(yCoord * 12.0 - uTime * 3.5);
+                        scanMod *= scanline * rollBand;
+                    }
+
+                    if (uStressHarmonics == 1) {
+                        vec2 acc = vec2(0.0);
+                        float r = length(p);
+                        for (int k = 1; k <= 24; k++) {
+                            float fk = float(k);
+                            float uHarm = fract(r * 2.0 + fk * 0.0416667 + uTime * 0.12);
+                            vec2 cVal = evalSfiralRightHalf2D(uHarm);
+                            float phase = fk * 1.6180339 + atan(p.y, abs(p.x) + 0.0001) * fk;
+                            acc += vec2(sin(phase + cVal.x * 3.14), cos(phase - cVal.y * 3.14)) / fk;
+                        }
+                        deltaUv += acc * (0.012 * uFxAmount);
+                        scanMod *= (0.94 + 0.06 * sin(acc.x * 6.0));
+                    }
+
+                    vec2 encRg = clamp(deltaUv + ZERO_BIAS, 0.0, 1.0);
+                    float encB = clamp(scanMod * ZERO_BIAS, 0.0, 1.0);
+                    gl_FragColor = vec4(encRg.x, encRg.y, encB, 1.0);
+                }
+            `;
+
+            const fieldPassScene = new THREE.Scene();
+            const fieldPassCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+            const fieldPassMaterial = new THREE.ShaderMaterial({
+                uniforms: fieldPassUniforms,
+                vertexShader: FIELD_PASS_VERTEX,
+                fragmentShader: FIELD_PASS_FRAGMENT,
+                depthTest: false,
+                depthWrite: false
+            });
+            fieldPassScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), fieldPassMaterial));
+
+            // uProjMode:
+            // 0 = По граням / UV модели (на кубе — каждая из 6 граней получает полный кадр)
+            // 1 = Без швов (Triplanar 3-осевая проекция с зеркальным стыком — полностью скрывает швы)
+            // 2 = Сфера 360° (зеркальная панорама без шва)
+            // 3 = Только спереди (экран)
+            const sharedUniforms = {
+                uMap: { value: compositorTex },
+                uFieldMap: { value: rtHalfField.texture },
+                uTime: { value: 0.0 },
+                uDispStrength: { value: 0.0 },
+                uKzFactor: { value: 1.0 },
+                uRenderMode: { value: 0 },
+                uProjMode: { value: 0 },
+                uObjBoundsScale: { value: 0.3125 },
+                uAntisymMode: { value: 1 },
+                uFxAmount: { value: 0.55 },
+                uFxRgb: { value: 0.0 },
+                uFxInvert: { value: 0.0 }
+            };
+
+            const VERTEX_SHADER = `
+                uniform sampler2D uMap;
+                uniform sampler2D uFieldMap;
+                uniform float uDispStrength;
+                uniform float uKzFactor;
+                uniform int uProjMode;
+                uniform float uObjBoundsScale;
+                uniform int uAntisymMode;
+                varying vec2 vBaseUv;
+                varying vec3 vObjPos;
+                varying vec3 vObjNormal;
+                varying vec3 vViewPosition;
+                varying float vLuma;
+                varying float vScreenMask;
+
+                const float ZERO_BIAS = 128.0 / 255.0;
+
+                vec2 mirrorRepeat(vec2 t) {
+                    vec2 m = mod(t, 2.0);
+                    return mix(m, 2.0 - m, step(1.0, m));
+                }
+
+                vec2 applyPrecomputedField(vec2 uv) {
+                    vec2 wrapped = fract(uv);
+                    if (uAntisymMode == 1) {
+                        float signS = (wrapped.x >= 0.5) ? 1.0 : -1.0;
+                        vec2 halfUv = (wrapped.x >= 0.5)
+                            ? vec2((wrapped.x - 0.5) * 2.0, wrapped.y)
+                            : vec2((0.5 - wrapped.x) * 2.0, 1.0 - wrapped.y);
+                        vec2 delta = (texture2D(uFieldMap, clamp(halfUv, 0.001, 0.999)).rg - ZERO_BIAS) * signS;
+                        return uv + delta;
+                    } else {
+                        vec2 delta = texture2D(uFieldMap, clamp(wrapped, 0.001, 0.999)).rg - ZERO_BIAS;
+                        return uv + delta;
+                    }
+                }
+
+                vec2 computeBaseUv() {
+                    if (uProjMode == 2) {
+                        vec3 dir = length(position) > 0.0001 ? normalize(position) : vec3(0.0, 0.0, 1.0);
+                        float uRaw = atan(dir.x, dir.z) / 6.2831853 + 0.5;
+                        float uMirrored = 1.0 - abs(fract(uRaw) * 2.0 - 1.0);
+                        float vCoord = asin(clamp(dir.y, -1.0, 1.0)) / 3.14159265 + 0.5;
+                        return vec2(uMirrored, vCoord);
+                    } else if (uProjMode == 1) {
+                        vec3 nAbs = abs(normal);
+                        if (nAbs.x >= nAbs.y && nAbs.x >= nAbs.z) {
+                            return mirrorRepeat(position.zy * uObjBoundsScale + 0.5);
+                        } else if (nAbs.y >= nAbs.x && nAbs.y >= nAbs.z) {
+                            return mirrorRepeat(position.xz * uObjBoundsScale + 0.5);
+                        } else {
+                            return mirrorRepeat(position.xy * uObjBoundsScale + 0.5);
+                        }
+                    } else {
+                        return uv;
+                    }
+                }
+
+                void main() {
+                    vObjPos = position;
+                    vObjNormal = normal;
+                    vec2 baseUv = computeBaseUv();
+                    vBaseUv = baseUv;
+
+                    float activeMask = (uProjMode == 3) ? smoothstep(0.35, 0.75, normal.z) : 1.0;
+                    vScreenMask = activeMask;
+
+                    vec2 edgeDist = min(uv, 1.0 - uv);
+                    float borderWeld = (uProjMode == 3) ? smoothstep(0.0, 0.08, min(edgeDist.x, edgeDist.y)) : 1.0;
+                    float finalMask = activeMask * borderWeld;
+
+                    float luma = 0.0;
+                    if (uDispStrength > 0.0001 && finalMask > 0.0001) {
+                        vec2 warpedUv = applyPrecomputedField(baseUv);
+                        vec4 texel = texture2D(uMap, fract(warpedUv));
+                        luma = dot(texel.rgb, vec3(0.299, 0.587, 0.114));
+                    }
+                    vLuma = luma * finalMask;
+
+                    vec3 displaced = position + normal * (luma * uDispStrength * finalMask);
+                    displaced.y *= uKzFactor;
+
+                    vec4 mvPosition = modelViewMatrix * vec4(displaced, 1.0);
+                    vViewPosition = -mvPosition.xyz;
+                    gl_Position = projectionMatrix * mvPosition;
+                }
+            `;
+
+            const FRAGMENT_SHADER = `
+                uniform sampler2D uMap;
+                uniform sampler2D uFieldMap;
+                uniform float uTime;
+                uniform int uRenderMode;
+                uniform int uProjMode;
+                uniform float uObjBoundsScale;
+                uniform int uAntisymMode;
+                uniform float uFxAmount;
+                uniform float uFxRgb;
+                uniform float uFxInvert;
+                varying vec2 vBaseUv;
+                varying vec3 vObjPos;
+                varying vec3 vObjNormal;
+                varying vec3 vViewPosition;
+                varying float vLuma;
+                varying float vScreenMask;
+
+                const float ZERO_BIAS = 128.0 / 255.0;
+                const float INV_BIAS = 255.0 / 128.0;
+
+                vec2 mirrorRepeat(vec2 t) {
+                    vec2 m = mod(t, 2.0);
+                    return mix(m, 2.0 - m, step(1.0, m));
+                }
+
+                vec3 lumaHeatmap(float t) {
+                    t = clamp(t, 0.0, 1.0);
+                    vec3 c0 = vec3(0.06, 0.12, 0.28);
+                    vec3 c1 = vec3(0.08, 0.72, 0.65);
+                    vec3 c2 = vec3(0.20, 0.83, 0.45);
+                    vec3 c3 = vec3(0.96, 0.62, 0.04);
+                    vec3 c4 = vec3(0.94, 0.27, 0.27);
+                    if (t < 0.25) return mix(c0, c1, t * 4.0);
+                    if (t < 0.50) return mix(c1, c2, (t - 0.25) * 4.0);
+                    if (t < 0.75) return mix(c2, c3, (t - 0.50) * 4.0);
+                    return mix(c3, c4, (t - 0.75) * 4.0);
+                }
+
+                vec4 samplePrecomputedField(vec2 baseUv, out float signS) {
+                    vec2 wrapped = fract(baseUv);
+                    if (uAntisymMode == 1) {
+                        signS = (wrapped.x >= 0.5) ? 1.0 : -1.0;
+                        vec2 halfUv = (wrapped.x >= 0.5)
+                            ? vec2((wrapped.x - 0.5) * 2.0, wrapped.y)
+                            : vec2((0.5 - wrapped.x) * 2.0, 1.0 - wrapped.y);
+                        return texture2D(uFieldMap, clamp(halfUv, 0.001, 0.999));
+                    } else {
+                        signS = 1.0;
+                        return texture2D(uFieldMap, clamp(wrapped, 0.001, 0.999));
+                    }
+                }
+
+                vec3 sampleStyledPlane(vec2 planeUv, vec3 viewNormal, float fresnel, float diff, float lighting) {
+                    float signS;
+                    vec4 field = samplePrecomputedField(planeUv, signS);
+                    vec2 p = fract(planeUv + (field.rg - ZERO_BIAS) * signS);
+                    float scanMod = field.b * INV_BIAS;
+
+                    vec3 rgb;
+                    if (uFxRgb > 0.5) {
+                        vec2 centered = p - 0.5;
+                        vec2 offset;
+                        if (uAntisymMode == 1) {
+                            float s = (centered.x > 0.0 || (centered.x == 0.0 && centered.y >= 0.0)) ? 1.0 : -1.0;
+                            vec2 pRight = centered * s;
+                            vec2 offsetRight = pRight * uFxAmount * 0.045 + vec2(sin(uTime * 3.0) * 0.004 * uFxAmount, 0.0);
+                            offset = offsetRight * s;
+                        } else {
+                            offset = centered * uFxAmount * 0.045 + vec2(sin(uTime * 3.0 + centered.x * 4.0) * 0.004 * uFxAmount, cos(uTime * 2.5 + centered.y * 4.0) * 0.002 * uFxAmount);
+                        }
+                        float r = texture2D(uMap, fract(p + offset)).r;
+                        float g = texture2D(uMap, p).g;
+                        float b = texture2D(uMap, fract(p - offset)).b;
+                        rgb = vec3(r, g, b);
+                    } else {
+                        rgb = texture2D(uMap, p).rgb;
+                    }
+
+                    if (uFxInvert > 0.5) rgb = 1.0 - rgb;
+                    rgb *= scanMod;
+
+                    if (uRenderMode == 1) {
+                        vec2 gridUv = fract(p * 28.0);
+                        float lineX = step(0.93, gridUv.x) + step(gridUv.x, 0.04);
+                        float lineY = step(0.93, gridUv.y) + step(gridUv.y, 0.04);
+                        float contour = smoothstep(0.45, 0.50, abs(fract(vLuma * 10.0) - 0.5));
+                        float gridMask = clamp(max(lineX, lineY) * 0.45 + contour * 0.35, 0.0, 0.85);
+                        vec3 base = rgb * lighting;
+                        vec3 gridColor = vec3(0.22, 0.74, 0.97);
+                        return mix(base, gridColor, gridMask) + gridColor * fresnel * 0.35;
+                    } else if (uRenderMode == 2) {
+                        return lumaHeatmap(vLuma) * (0.72 + 0.38 * diff) + vec3(0.85, 0.96, 1.0) * fresnel * 0.25;
+                    } else if (uRenderMode == 3) {
+                        return viewNormal * 0.5 + 0.5;
+                    } else {
+                        return rgb * lighting + vec3(0.22, 0.74, 0.97) * fresnel * 0.22;
+                    }
+                }
+
+                void main() {
+                    vec3 dx = dFdx(vViewPosition);
+                    vec3 dy = dFdy(vViewPosition);
+                    vec3 viewNormal = normalize(cross(dx, dy));
+                    vec3 viewDir = normalize(vViewPosition);
+
+                    float fresnel = pow(1.0 - max(dot(viewNormal, viewDir), 0.0), 3.0);
+                    float diff = max(dot(viewNormal, normalize(vec3(0.35, 0.65, 0.85))), 0.0);
+                    float lighting = 0.65 + 0.45 * diff;
+                    vec3 chassisColor = vec3(0.07, 0.09, 0.14) * lighting + vec3(0.22, 0.74, 0.97) * fresnel * 0.22;
+
+                    vec3 screenColor;
+                    if (uProjMode == 1) {
+                        // Профессиональная Triplanar-проекция с зеркальной сшивкой (0 швов)
+                        vec3 nObj = normalize(vObjNormal);
+                        vec3 blend = pow(max(abs(nObj), vec3(0.0001)), vec3(6.0));
+                        blend /= (blend.x + blend.y + blend.z);
+
+                        vec2 uvX = mirrorRepeat(vObjPos.zy * uObjBoundsScale + 0.5);
+                        vec2 uvY = mirrorRepeat(vObjPos.xz * uObjBoundsScale + 0.5);
+                        vec2 uvZ = mirrorRepeat(vObjPos.xy * uObjBoundsScale + 0.5);
+
+                        vec3 colX = sampleStyledPlane(uvX, viewNormal, fresnel, diff, lighting);
+                        vec3 colY = sampleStyledPlane(uvY, viewNormal, fresnel, diff, lighting);
+                        vec3 colZ = sampleStyledPlane(uvZ, viewNormal, fresnel, diff, lighting);
+                        screenColor = colX * blend.x + colY * blend.y + colZ * blend.z;
+                    } else {
+                        screenColor = sampleStyledPlane(vBaseUv, viewNormal, fresnel, diff, lighting);
+                    }
+
+                    vec3 finalColor = mix(chassisColor, screenColor, vScreenMask);
+                    gl_FragColor = vec4(finalColor, 1.0);
+                }
+            `;
+
+            const reliefMaterial = new THREE.ShaderMaterial({
+                uniforms: sharedUniforms,
+                vertexShader: VERTEX_SHADER,
+                fragmentShader: FRAGMENT_SHADER,
+                side: THREE.FrontSide,
+                extensions: { derivatives: true }
+            });
+
+            const primitivesGroup = new THREE.Group();
+            scene.add(primitivesGroup);
+            const primItems = [];
+            let customModelGroup = null;
+
+            function setProjectionMode(modeIdx) {
+                sharedUniforms.uProjMode.value = modeIdx;
+                document.getElementById('proj-uv-btn').classList.toggle('active-btn', modeIdx === 0);
+                document.getElementById('proj-triplanar-btn').classList.toggle('active-btn', modeIdx === 1);
+                document.getElementById('proj-sphere-btn').classList.toggle('active-btn', modeIdx === 2);
+                document.getElementById('proj-front-btn').classList.toggle('active-btn', modeIdx === 3);
+            }
+
+            function resetReliefToZero() {
+                sharedUniforms.uDispStrength.value = 0.0;
+                const dispSlider = document.getElementById('disp-slider');
+                const dispVal = document.getElementById('val-disp');
+                if (dispSlider) dispSlider.value = '0.00';
+                if (dispVal) dispVal.textContent = '0.00';
+            }
+
+            // ================================================================
+            // 2.1. ИМПОРТ .JSON КОНСТРУКТОРА (КАНОНИЧЕСКИЙ v3.1) И БЕЗОПАСНЫЙ SOLIDIFY
+            // ================================================================
+            let modelThickness = 6.0;
+            let modelProfileMode = 'ribbon';
+            let autoSolidifyEnabled = false;
+            let cachedJsonData = null;
+            let cachedRawMesh = null;
+            let cachedFilename = '';
+
+            function sampleSfiralPointsCanonical(node, segments = 180) {
+                const p = node.params || {};
+                const R0 = (p.radius ?? 140) * 0.5;
+                const H0 = p.length ?? 180;
+                const U0 = p.u0 ?? 0.8;
+                const stretch = p.stretch ?? 1.0;
+                const scale = p.scale ?? 1.0;
+                const pts = [];
+
+                for (let i = 0; i <= segments; i++) {
+                    const s = (i / segments) * 2.0 - 1.0;
+                    const sign = s >= 0 ? 1.0 : -1.0;
+                    const u = 1.0 - Math.abs(s);
+
+                    let rx, ry;
+                    if (u <= U0) {
+                        const a = 2.5 * Math.PI * u;
+                        rx = R0 * Math.cos(a);
+                        ry = R0 * Math.sin(a);
+                    } else {
+                        const a = 5.0 * Math.PI * (u - U0);
+                        rx = 0.5 * R0 * (1.0 + Math.cos(a));
+                        ry = 0.5 * R0 * Math.sin(a);
+                    }
+                    const rz = 0.5 * H0 * (1.0 - u) * stretch;
+
+                    pts.push(new THREE.Vector3(
+                        sign * rx * scale,
+                        sign * ry * scale,
+                        sign * rz * scale
+                    ));
+                }
+                return pts;
+            }
+
+            function buildThickRibbonGeometry(points, width, depth) {
+                const positions = [];
+                const uvs = [];
+                const indices = [];
+                const upRef = new THREE.Vector3(0, 0, 1);
+
+                for (let i = 0; i < points.length; i++) {
+                    const p = points[i];
+                    const prev = points[Math.max(0, i - 1)];
+                    const next = points[Math.min(points.length - 1, i + 1)];
+                    const tangent = new THREE.Vector3().subVectors(next, prev);
+                    if (tangent.lengthSq() < 1e-10) tangent.set(0, 0, 1);
+                    else tangent.normalize();
+
+                    let binormal = new THREE.Vector3().crossVectors(tangent, upRef);
+                    if (binormal.lengthSq() < 0.001) binormal.set(1, 0, 0);
+                    binormal.normalize();
+                    const normal = new THREE.Vector3().crossVectors(binormal, tangent).normalize();
+
+                    const hw = width * 0.5;
+                    const hd = depth * 0.5;
+
+                    const c0 = p.clone().addScaledVector(binormal, -hw).addScaledVector(normal, hd);
+                    const c1 = p.clone().addScaledVector(binormal, hw).addScaledVector(normal, hd);
+                    const c2 = p.clone().addScaledVector(binormal, hw).addScaledVector(normal, -hd);
+                    const c3 = p.clone().addScaledVector(binormal, -hw).addScaledVector(normal, -hd);
+
+                    positions.push(
+                        c0.x, c0.y, c0.z,
+                        c1.x, c1.y, c1.z,
+                        c2.x, c2.y, c2.z,
+                        c3.x, c3.y, c3.z,
+                        c0.x, c0.y, c0.z
+                    );
+
+                    const u = (i / (points.length - 1)) * 4.0;
+                    uvs.push(
+                        u, 0.0,
+                        u, 0.42,
+                        u, 0.50,
+                        u, 0.92,
+                        u, 1.0
+                    );
+
+                    if (i < points.length - 1) {
+                        const base = i * 5;
+                        const nextBase = (i + 1) * 5;
+                        for (let side = 0; side < 4; side++) {
+                            const sNext = side + 1;
+                            indices.push(base + side, nextBase + side, nextBase + sNext);
+                            indices.push(base + side, nextBase + sNext, base + sNext);
+                        }
+                    }
+                }
+
+                const geom = new THREE.BufferGeometry();
+                geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+                geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+                geom.setIndex(indices);
+                geom.computeVertexNormals();
+                return geom;
+            }
+
+            function generateAutoBoxUV(geom) {
+                geom.computeBoundingBox();
+                const min = geom.boundingBox.min;
+                const max = geom.boundingBox.max;
+                const sx = (max.x - min.x) || 1;
+                const sy = (max.y - min.y) || 1;
+                const sz = (max.z - min.z) || 1;
+
+                const pos = geom.attributes.position;
+                const norm = geom.attributes.normal;
+                const uvs = new Float32Array(pos.count * 2);
+
+                for (let i = 0; i < pos.count; i++) {
+                    const nx = Math.abs(norm.getX(i));
+                    const ny = Math.abs(norm.getY(i));
+                    const nz = Math.abs(norm.getZ(i));
+                    const x = (pos.getX(i) - min.x) / sx;
+                    const y = (pos.getY(i) - min.y) / sy;
+                    const z = (pos.getZ(i) - min.z) / sz;
+
+                    if (nx >= ny && nx >= nz) {
+                        uvs[i * 2] = z; uvs[i * 2 + 1] = y;
+                    } else if (ny >= nx && ny >= nz) {
+                        uvs[i * 2] = x; uvs[i * 2 + 1] = z;
+                    } else {
+                        uvs[i * 2] = x; uvs[i * 2 + 1] = y;
+                    }
+                }
+                geom.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+            }
+
+            function solidifyMeshGeometry(geom, offset) {
+                const nonIndexed = geom.index ? geom.toNonIndexed() : geom.clone();
+                nonIndexed.computeVertexNormals();
+                if (!nonIndexed.attributes.uv || nonIndexed.attributes.uv.count === 0) {
+                    generateAutoBoxUV(nonIndexed);
+                }
+
+                const pos = nonIndexed.attributes.position;
+                const norm = nonIndexed.attributes.normal;
+                const uv = nonIndexed.attributes.uv;
+                const count = pos.count;
+
+                if (count > 450000) return nonIndexed;
+
+                const newPositions = new Float32Array(count * 2 * 3);
+                const newUVs = new Float32Array(count * 2 * 2);
+
+                for (let i = 0; i < count; i++) {
+                    const vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
+                    const nx = norm.getX(i), ny = norm.getY(i), nz = norm.getZ(i);
+
+                    newPositions[i * 3] = vx + nx * offset;
+                    newPositions[i * 3 + 1] = vy + ny * offset;
+                    newPositions[i * 3 + 2] = vz + nz * offset;
+
+                    const triBase = Math.floor(i / 3) * 3;
+                    const revInTri = 2 - (i % 3);
+                    const srcIdx = triBase + revInTri;
+                    const invIdx = count + i;
+
+                    newPositions[invIdx * 3] = pos.getX(srcIdx) - norm.getX(srcIdx) * offset;
+                    newPositions[invIdx * 3 + 1] = pos.getY(srcIdx) - norm.getY(srcIdx) * offset;
+                    newPositions[invIdx * 3 + 2] = pos.getZ(srcIdx) - norm.getZ(srcIdx) * offset;
+
+                    newUVs[i * 2] = uv.getX(i);
+                    newUVs[i * 2 + 1] = uv.getY(i);
+                    newUVs[invIdx * 2] = uv.getX(srcIdx);
+                    newUVs[invIdx * 2 + 1] = uv.getY(srcIdx);
+                }
+
+                const out = new THREE.BufferGeometry();
+                out.setAttribute('position', new THREE.BufferAttribute(newPositions, 3));
+                out.setAttribute('uv', new THREE.BufferAttribute(newUVs, 2));
+                out.computeVertexNormals();
+                return out;
+            }
+
+            function disposeCustomModel() {
+                if (!customModelGroup) return;
+                scene.remove(customModelGroup);
+                customModelGroup.traverse(ch => { if (ch.isMesh && ch.geometry) ch.geometry.dispose(); });
+                customModelGroup = null;
+            }
+
+            function clearPrimitiveButtonsActive() {
+                document.querySelectorAll('#sidebar button[id^="show-"], #hide-3d-btn').forEach(b => b.classList.remove('active-btn'));
+            }
+
+            function normalizeAndMountGroup(group, filename, hasNativeUv = true) {
+                group.updateMatrixWorld(true);
+                const box = new THREE.Box3().setFromObject(group);
+                const center = new THREE.Vector3(), size = new THREE.Vector3();
+                box.getCenter(center);
+                box.getSize(size);
+                const maxRawDim = Math.max(size.x, size.y, size.z) || 1;
+                const scale = 6.0 / maxRawDim;
+
+                const wrapper = new THREE.Group();
+                group.position.sub(center).multiplyScalar(scale);
+                group.scale.setScalar(scale);
+                wrapper.add(group);
+                wrapper.position.set(0, 0.2, 0.4);
+
+                customModelGroup = wrapper;
+                scene.add(customModelGroup);
+                reliefMaterial.side = THREE.FrontSide;
+                sharedUniforms.uObjBoundsScale.value = 1.0 / maxRawDim;
+
+                setProjectionMode(hasNativeUv ? 0 : 1);
+                document.getElementById('mode-label').textContent = `Модель: ${filename.slice(0, 18)}`;
+            }
+
+            function rebuildSfiralFromJson() {
+                if (!cachedJsonData) return;
+                disposeCustomModel();
+                primitivesGroup.visible = false;
+                clearPrimitiveButtonsActive();
+
+                const group = new THREE.Group();
+                const nodes = cachedJsonData.graph?.nodes || [];
+                if (nodes.length === 0) {
+                    primitivesGroup.visible = true;
+                    primItems[0].mesh.visible = true;
+                    document.getElementById('show-cube-btn').classList.add('active-btn');
+                    return;
+                }
+
+                let maxNodeOffset = 0;
+                let avgFeatureSize = 0;
+                nodes.forEach(n => {
+                    const dist = Math.hypot(n.x || 0, n.y || 0, n.z || 0);
+                    if (dist > maxNodeOffset) maxNodeOffset = dist;
+                    const r = n.params?.radius ?? 140;
+                    const l = n.params?.length ?? 180;
+                    avgFeatureSize += Math.max(r, l);
+                });
+                avgFeatureSize /= nodes.length;
+
+                const posMultiplier = (nodes.length > 1 && maxNodeOffset > 0 && maxNodeOffset < avgFeatureSize * 0.05)
+                    ? 1000.0
+                    : 1.0;
+
+                nodes.forEach((node) => {
+                    const points = sampleSfiralPointsCanonical(node, 180);
+                    const geometry = modelProfileMode === 'ribbon'
+                        ? buildThickRibbonGeometry(points, modelThickness * 2.6, modelThickness * 0.45)
+                        : new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 160, modelThickness * 0.75, 16, false);
+
+                    geometry.computeBoundingBox();
+                    geometry.computeBoundingSphere();
+
+                    const mesh = new THREE.Mesh(geometry, reliefMaterial);
+                    mesh.position.set(
+                        (node.x || 0) * posMultiplier,
+                        (node.y || 0) * posMultiplier,
+                        (node.z || 0) * posMultiplier
+                    );
+
+                    if (node.params?.angles) {
+                        const [ax, ay, az] = node.params.angles;
+                        mesh.rotation.set(
+                            THREE.MathUtils.degToRad(ax),
+                            THREE.MathUtils.degToRad(ay),
+                            THREE.MathUtils.degToRad(az)
+                        );
+                    }
+                    group.add(mesh);
+                });
+
+                normalizeAndMountGroup(group, cachedFilename, true);
+            }
+
+            function rebuildCustomMeshModel() {
+                if (!cachedRawMesh) return;
+                disposeCustomModel();
+                primitivesGroup.visible = false;
+                clearPrimitiveButtonsActive();
+
+                const group = new THREE.Group();
+                let meshCount = 0;
+                let detectedNativeUv = false;
+
+                cachedRawMesh.traverse(ch => {
+                    if (ch.isMesh && ch.geometry) {
+                        const baseGeo = ch.geometry.clone();
+                        baseGeo.computeVertexNormals();
+                        if (baseGeo.attributes.uv && baseGeo.attributes.uv.count > 0) {
+                            detectedNativeUv = true;
+                        } else {
+                            generateAutoBoxUV(baseGeo);
+                        }
+
+                        let finalGeo = baseGeo;
+                        if (autoSolidifyEnabled) {
+                            baseGeo.computeBoundingBox();
+                            const sz = new THREE.Vector3();
+                            baseGeo.boundingBox.getSize(sz);
+                            const maxDim = Math.max(sz.x, sz.y, sz.z) || 1;
+                            const relOffset = (modelThickness / 100.0) * maxDim * 0.35;
+                            finalGeo = solidifyMeshGeometry(baseGeo, relOffset);
+                            baseGeo.dispose();
+                        }
+
+                        const mesh = new THREE.Mesh(finalGeo, reliefMaterial);
+                        group.add(mesh);
+                        meshCount++;
+                    }
+                });
+
+                if (meshCount === 0) {
+                    primitivesGroup.visible = true;
+                    primItems[0].mesh.visible = true;
+                    document.getElementById('show-cube-btn').classList.add('active-btn');
+                    return;
+                }
+                normalizeAndMountGroup(group, cachedFilename, detectedNativeUv);
+            }
+
+            // Примитивы создаются по одному в центре сцены
+            function createSinglePrimitives() {
+                primItems.forEach(item => { primitivesGroup.remove(item.mesh); item.mesh.geometry.dispose(); });
+                primItems.length = 0;
+
+                const centerPos = new THREE.Vector3(0, 0.2, 0.4);
+
+                const cubeGeo = new THREE.BoxGeometry(3.2, 3.2, 3.2, 48, 48, 48);
+                const cubeMesh = new THREE.Mesh(cubeGeo, reliefMaterial);
+                cubeMesh.position.copy(centerPos);
+                cubeMesh.visible = true;
+                primItems.push({ mesh: cubeMesh, spin: { x: 0.004, y: 0.008 }, boundsScale: 1.0 / 3.2, defaultProj: 0 });
+                primitivesGroup.add(cubeMesh);
+
+                const sphereGeo = new THREE.SphereGeometry(2.2, 64, 64);
+                const sphereMesh = new THREE.Mesh(sphereGeo, reliefMaterial);
+                sphereMesh.position.copy(centerPos);
+                sphereMesh.visible = false;
+                primItems.push({ mesh: sphereMesh, spin: { x: 0.003, y: 0.009 }, boundsScale: 1.0 / 4.4, defaultProj: 1 });
+                primitivesGroup.add(sphereMesh);
+
+                const torusGeo = new THREE.TorusGeometry(2.1, 0.72, 40, 80);
+                const torusMesh = new THREE.Mesh(torusGeo, reliefMaterial);
+                torusMesh.position.copy(centerPos);
+                torusMesh.visible = false;
+                primItems.push({ mesh: torusMesh, spin: { x: 0.008, y: 0.006 }, boundsScale: 1.0 / 5.64, defaultProj: 1 });
+                primitivesGroup.add(torusMesh);
+            }
+
+            createSinglePrimitives();
+
+            function setPrimitiveFilter(mode, btnId, label) {
+                disposeCustomModel();
+                cachedJsonData = null;
+                cachedRawMesh = null;
+                const presetSelect = document.getElementById('preset-model-select');
+                if (presetSelect) presetSelect.value = '';
+
+                reliefMaterial.side = THREE.FrontSide;
+                primitivesGroup.visible = (mode !== 'none');
+                primItems[0].mesh.visible = (mode === 'cube');
+                primItems[1].mesh.visible = (mode === 'sphere');
+                primItems[2].mesh.visible = (mode === 'torus');
+
+                if (mode === 'cube') {
+                    sharedUniforms.uObjBoundsScale.value = primItems[0].boundsScale;
+                    setProjectionMode(0);
+                } else if (mode === 'sphere') {
+                    sharedUniforms.uObjBoundsScale.value = primItems[1].boundsScale;
+                    setProjectionMode(1);
+                } else if (mode === 'torus') {
+                    sharedUniforms.uObjBoundsScale.value = primItems[2].boundsScale;
+                    setProjectionMode(1);
+                }
+
+                clearPrimitiveButtonsActive();
+                document.getElementById(btnId).classList.add('active-btn');
+                document.getElementById('mode-label').textContent = label;
+            }
+
+            document.getElementById('show-cube-btn').onclick = () => setPrimitiveFilter('cube', 'show-cube-btn', 'Объект: Куб');
+            document.getElementById('show-sphere-btn').onclick = () => setPrimitiveFilter('sphere', 'show-sphere-btn', 'Объект: Сфера');
+            document.getElementById('show-torus-btn').onclick = () => setPrimitiveFilter('torus', 'show-torus-btn', 'Объект: Тор');
+            document.getElementById('hide-3d-btn').onclick = () => setPrimitiveFilter('none', 'hide-3d-btn', 'Только фон');
+
+            document.getElementById('proj-uv-btn').onclick = () => setProjectionMode(0);
+            document.getElementById('proj-triplanar-btn').onclick = () => setProjectionMode(1);
+            document.getElementById('proj-sphere-btn').onclick = () => setProjectionMode(2);
+            document.getElementById('proj-front-btn').onclick = () => setProjectionMode(3);
+
+            document.getElementById('profile-ribbon-btn').onclick = function() {
+                modelProfileMode = 'ribbon';
+                this.classList.add('active-btn');
+                document.getElementById('profile-tube-btn').classList.remove('active-btn');
+                if (cachedJsonData) rebuildSfiralFromJson();
+            };
+            document.getElementById('profile-tube-btn').onclick = function() {
+                modelProfileMode = 'tube';
+                this.classList.add('active-btn');
+                document.getElementById('profile-ribbon-btn').classList.remove('active-btn');
+                if (cachedJsonData) rebuildSfiralFromJson();
+            };
+
+            document.getElementById('toggle-solidify-btn').onclick = function() {
+                autoSolidifyEnabled = !autoSolidifyEnabled;
+                this.textContent = autoSolidifyEnabled
+                    ? 'Объёмная толщина (OBJ/STL): ВКЛ'
+                    : 'Объёмная толщина (OBJ/STL): ВЫКЛ';
+                this.classList.toggle('active-btn', autoSolidifyEnabled);
+                if (cachedRawMesh) rebuildCustomMeshModel();
+            };
+
+            document.getElementById('thickness-slider').oninput = function() {
+                modelThickness = parseFloat(this.value);
+                document.getElementById('val-thickness').textContent = modelThickness.toFixed(1);
+                if (cachedJsonData) rebuildSfiralFromJson();
+                else if (cachedRawMesh && autoSolidifyEnabled) rebuildCustomMeshModel();
+            };
+
+            // ================================================================
+            // 2.2. ОБЩИЙ ПАРСЕР МОДЕЛЕЙ И БИБЛИОТЕКА GITHUB PAGES (models/)
+            // ================================================================
+            async function loadModelFromSource(url, displayName) {
+                const cleanName = displayName || url.split('/').pop();
+                const ext = url.split('?')[0].split('.').pop().toLowerCase();
+                cachedFilename = cleanName;
+                document.getElementById('mode-label').textContent = `Загрузка: ${cleanName.slice(0, 16)}...`;
+                resetReliefToZero();
+
+                if (ext === 'json') {
+                    const res = await fetch(url);
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                    cachedJsonData = await res.json();
+                    cachedRawMesh = null;
+                    rebuildSfiralFromJson();
+                    return;
+                }
+
+                cachedJsonData = null;
+                if (ext === 'obj') {
+                    await new Promise((resolve, reject) => {
+                        new THREE.OBJLoader().load(url, grp => {
+                            cachedRawMesh = grp;
+                            rebuildCustomMeshModel();
+                            resolve();
+                        }, undefined, reject);
+                    });
+                } else if (ext === 'glb' || ext === 'gltf') {
+                    await new Promise((resolve, reject) => {
+                        new THREE.GLTFLoader().load(url, gltf => {
+                            cachedRawMesh = gltf.scene;
+                            rebuildCustomMeshModel();
+                            resolve();
+                        }, undefined, reject);
+                    });
+                } else if (ext === 'stl') {
+                    await new Promise((resolve, reject) => {
+                        new THREE.STLLoader().load(url, geo => {
+                            cachedRawMesh = new THREE.Mesh(geo);
+                            rebuildCustomMeshModel();
+                            resolve();
+                        }, undefined, reject);
+                    });
+                }
+            }
+
+            const presetSelect = document.getElementById('preset-model-select');
+            const repoCountBadge = document.getElementById('repo-models-count');
+            const SUPPORTED_EXTS = ['.json', '.obj', '.glb', '.gltf', '.stl'];
+
+            function normalizeCatalogEntries(rawList) {
+                if (!Array.isArray(rawList)) return [];
+                return rawList.map(item => {
+                    if (typeof item === 'string') {
+                        const url = item.includes('/') || item.startsWith('http') ? item : `models/${item}`;
+                        const name = item.split('/').pop().replace(/\.[^/.]+$/, '');
+                        return { name, url };
+                    }
+                    if (item && typeof item === 'object' && (item.file || item.url)) {
+                        const rawPath = item.url || item.file;
+                        const url = rawPath.includes('/') || rawPath.startsWith('http') ? rawPath : `models/${rawPath}`;
+                        const name = item.name || rawPath.split('/').pop().replace(/\.[^/.]+$/, '');
+                        return { name, url };
+                    }
+                    return null;
+                }).filter(Boolean);
+            }
+
+            async function discoverGithubModelsFolder() {
+                const host = window.location.hostname;
+                if (!host.endsWith('github.io')) return [];
+                const owner = host.split('.')[0];
+                const pathParts = window.location.pathname.split('/').filter(Boolean);
+                const repo = pathParts.length > 0 ? pathParts[0] : `${owner}.github.io`;
+                const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/models`;
+
+                try {
+                    const res = await fetch(apiUrl, { headers: { 'Accept': 'application/vnd.github.v3+json' } });
+                    if (!res.ok) return [];
+                    const files = await res.json();
+                    if (!Array.isArray(files)) return [];
+
+                    return files
+                        .filter(f => f.type === 'file' && SUPPORTED_EXTS.some(ext => f.name.toLowerCase().endsWith(ext)) && f.name.toLowerCase() !== 'models.json')
+                        .map(f => ({
+                            name: f.name.replace(/\.[^/.]+$/, ''),
+                            url: `models/${encodeURIComponent(f.name)}`
+                        }));
+                } catch (_) {
+                    return [];
+                }
+            }
+
+            async function initRepoModelsCatalog() {
+                let items = [];
+                try {
+                    const res = await fetch('models/models.json', { cache: 'no-store' });
+                    if (res.ok) {
+                        const data = await res.json();
+                        items = normalizeCatalogEntries(Array.isArray(data) ? data : data.models);
+                    }
+                } catch (_) {}
+
+                if (items.length === 0) {
+                    items = await discoverGithubModelsFolder();
+                }
+
+                presetSelect.innerHTML = '<option value="">— Встроенные примитивы (Куб / Сфера / Тор) —</option>';
+                items.forEach((m) => {
+                    const opt = document.createElement('option');
+                    opt.value = m.url;
+                    opt.textContent = m.name;
+                    presetSelect.appendChild(opt);
+                });
+
+                repoCountBadge.textContent = items.length > 0 ? `${items.length} шт.` : 'папка пуста';
+            }
+
+            presetSelect.onchange = async function() {
+                const url = this.value;
+                if (!url) {
+                    setPrimitiveFilter('cube', 'show-cube-btn', 'Объект: Куб');
+                    return;
+                }
+                const label = this.options[this.selectedIndex]?.textContent || url;
+                try {
+                    await loadModelFromSource(url, label);
+                } catch (err) {
+                    console.error('Ошибка загрузки модели из репозитория:', err);
+                    document.getElementById('mode-label').textContent = 'Ошибка загрузки файла';
+                }
+            };
+
+            function stepPresetModel(delta) {
+                const total = presetSelect.options.length;
+                if (total <= 1) return;
+                let nextIdx = presetSelect.selectedIndex + delta;
+                if (nextIdx >= total) nextIdx = 1;
+                if (nextIdx <= 0) nextIdx = total - 1;
+                presetSelect.selectedIndex = nextIdx;
+                presetSelect.dispatchEvent(new Event('change'));
+            }
+
+            document.getElementById('prev-preset-btn').onclick = () => stepPresetModel(-1);
+            document.getElementById('next-preset-btn').onclick = () => stepPresetModel(1);
+
+            document.getElementById('model-input').onchange = async (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                presetSelect.value = '';
+                const ext = file.name.split('.').pop().toLowerCase();
+                cachedFilename = file.name;
+                document.getElementById('model-file-label').textContent = `Файл: ${file.name.slice(0, 24)}`;
+                resetReliefToZero();
+
+                if (ext === 'json') {
+                    try {
+                        const text = await file.text();
+                        cachedJsonData = JSON.parse(text);
+                        cachedRawMesh = null;
+                        rebuildSfiralFromJson();
+                    } catch (err) {
+                        console.error('Ошибка чтения JSON конструктора:', err);
+                    }
+                    return;
+                }
+
+                const url = URL.createObjectURL(file);
+                cachedJsonData = null;
+                if (ext === 'obj') {
+                    new THREE.OBJLoader().load(url, grp => { cachedRawMesh = grp; rebuildCustomMeshModel(); });
+                } else if (ext === 'glb' || ext === 'gltf') {
+                    new THREE.GLTFLoader().load(url, gltf => { cachedRawMesh = gltf.scene; rebuildCustomMeshModel(); });
+                } else if (ext === 'stl') {
+                    new THREE.STLLoader().load(url, geo => { cachedRawMesh = new THREE.Mesh(geo); rebuildCustomMeshModel(); });
+                }
+            };
+
+            // A/B переключатель: Сфираль 50% vs Классика 100%
+            const abSfiralBtn = document.getElementById('ab-sfiral-btn');
+            const abClassicBtn = document.getElementById('ab-classic-btn');
+            const abStatusTag = document.getElementById('ab-status-tag');
+            const trigBadge = document.getElementById('trig-badge');
+
+            function setAntisymMode(enabled) {
+                const val = enabled ? 1 : 0;
+                sharedUniforms.uAntisymMode.value = val;
+                fieldPassUniforms.uAntisymMode.value = val;
+                sharedUniforms.uFieldMap.value = enabled ? rtHalfField.texture : rtFullField.texture;
+
+                compositor.antisymMode = enabled;
+                compositor._rebuildColumns(compositor.cellSize);
+
+                abSfiralBtn.classList.toggle('active-btn', enabled);
+                abClassicBtn.classList.toggle('warn-btn', !enabled);
+                abClassicBtn.classList.remove('active-btn');
+
+                abStatusTag.textContent = enabled ? '256×512 (50%)' : '512×512 (100%)';
+                trigBadge.textContent = enabled ? '-50%' : '100%';
+                trigBadge.classList.toggle('full-mode', !enabled);
+            }
+
+            abSfiralBtn.onclick = () => setAntisymMode(true);
+            abClassicBtn.onclick = () => setAntisymMode(false);
+
+            document.getElementById('gpu-stress-btn').onclick = function() {
+                const next = fieldPassUniforms.uStressHarmonics.value === 1 ? 0 : 1;
+                fieldPassUniforms.uStressHarmonics.value = next;
+                this.textContent = next === 1
+                    ? 'Тест нагрузки GPU (24 гармоники): ВКЛ'
+                    : 'Тест нагрузки GPU (24 гармоники): ВЫКЛ';
+                this.classList.toggle('warn-btn', next === 1);
+            };
+
+            function setShaderMode(modeIdx, btnId) {
+                sharedUniforms.uRenderMode.value = modeIdx;
+                document.querySelectorAll('#sidebar button[id^="shader-"]').forEach(b => b.classList.remove('active-btn'));
+                document.getElementById(btnId).classList.add('active-btn');
+            }
+            document.getElementById('shader-0').onclick = () => setShaderMode(0, 'shader-0');
+            document.getElementById('shader-1').onclick = () => setShaderMode(1, 'shader-1');
+            document.getElementById('shader-2').onclick = () => setShaderMode(2, 'shader-2');
+            document.getElementById('shader-3').onclick = () => setShaderMode(3, 'shader-3');
+
+            function setCompositorMode(mode, btnId) {
+                compositorMode = mode;
+                document.querySelectorAll('#sidebar button[id^="comp-mode-"]').forEach(b => b.classList.remove('active-btn'));
+                document.getElementById(btnId).classList.add('active-btn');
+            }
+            document.getElementById('comp-mode-none').onclick = () => setCompositorMode('none', 'comp-mode-none');
+            document.getElementById('comp-mode-second').onclick = () => setCompositorMode('second_video', 'comp-mode-second');
+            document.getElementById('comp-mode-split').onclick = () => setCompositorMode('chiral_split', 'comp-mode-split');
+            document.getElementById('comp-mode-invert').onclick = () => setCompositorMode('cell_invert', 'comp-mode-invert');
+
+            function bindToggleFx(btnId, targetUniforms, uniformKey) {
+                const btn = document.getElementById(btnId);
+                btn.onclick = () => {
+                    const next = targetUniforms[uniformKey].value > 0.5 ? 0.0 : 1.0;
+                    targetUniforms[uniformKey].value = next;
+                    btn.classList.toggle('active-btn', next > 0.5);
+                };
+            }
+            bindToggleFx('fx-rgb-btn', sharedUniforms, 'uFxRgb');
+            bindToggleFx('fx-scan-btn', fieldPassUniforms, 'uFxScan');
+            bindToggleFx('fx-pixel-btn', fieldPassUniforms, 'uFxPixel');
+            bindToggleFx('fx-swirl-btn', fieldPassUniforms, 'uFxSwirl');
+            bindToggleFx('fx-invert-btn', sharedUniforms, 'uFxInvert');
+
+            document.getElementById('auto-orbit-btn').onclick = function() {
+                controls.autoRotate = !controls.autoRotate;
+                controls.autoRotateSpeed = 1.8;
+                this.textContent = controls.autoRotate ? '🔄 Вращение: ВКЛ' : '🔄 Вращение: ВЫКЛ';
+                this.classList.toggle('active-btn', controls.autoRotate);
+            };
+
+            document.getElementById('video-input').onchange = (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                video.src = URL.createObjectURL(file);
+                video.play();
+                hasUserVideo = true;
+                document.getElementById('video-file-label').textContent = `🎬 ${file.name.slice(0, 14)}`;
+                if (sharedUniforms.uProjMode.value === 3) {
+                    setProjectionMode(customModelGroup ? 0 : (primItems[0].mesh.visible ? 0 : 1));
+                }
+            };
+
+            document.getElementById('video-b-input').onchange = (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                videoB.src = URL.createObjectURL(file);
+                videoB.play();
+                hasUserVideoB = true;
+                document.getElementById('video-b-file-label').textContent = `🎞 ${file.name.slice(0, 14)}`;
+            };
+
+            document.getElementById('play-btn').onclick = () => {
+                if (video.paused && hasUserVideo) video.play();
+                else if (!video.paused) video.pause();
+                if (videoB.paused && hasUserVideoB) videoB.play();
+                else if (!videoB.paused) videoB.pause();
+            };
+
+            function updateCompCellLabel() {
+                document.getElementById('val-comp-cell').textContent = `${compCellSize}px / ${Math.round(compDensity * 100)}%`;
+            }
+            document.getElementById('comp-cell-slider').oninput = function() { compCellSize = parseInt(this.value, 10); updateCompCellLabel(); };
+            document.getElementById('comp-density-slider').oninput = function() { compDensity = parseFloat(this.value); document.getElementById('val-comp-density').textContent = compDensity.toFixed(2); updateCompCellLabel(); };
+            document.getElementById('fx-amt-slider').oninput = function() {
+                const val = parseFloat(this.value);
+                sharedUniforms.uFxAmount.value = val;
+                fieldPassUniforms.uFxAmount.value = val;
+                document.getElementById('val-fx-amt').textContent = val.toFixed(2);
+            };
+            document.getElementById('disp-slider').oninput = function() {
+                const val = parseFloat(this.value);
+                sharedUniforms.uDispStrength.value = val;
+                document.getElementById('val-disp').textContent = val.toFixed(2);
+            };
+
+            const KZ_SQUARE = 7.0 / 9.0;
+            const kzSlider = document.getElementById('kz-slider');
+            const kzValLabel = document.getElementById('val-kz');
+            const kzSquareBtn = document.getElementById('kz-square-btn');
+            const kzNomBtn = document.getElementById('kz-nom-btn');
+
+            function applyKzValue(val) {
+                sharedUniforms.uKzFactor.value = val;
+                kzSlider.value = val.toFixed(4);
+                const isSquare = Math.abs(val - KZ_SQUARE) < 0.001;
+                const isNom = Math.abs(val - 1.0) < 0.001;
+
+                if (isSquare) kzValLabel.textContent = '7/9 (0.7778)';
+                else if (isNom) kzValLabel.textContent = '1.00';
+                else kzValLabel.textContent = val.toFixed(3);
+
+                kzSquareBtn.classList.toggle('active-btn', isSquare);
+                kzNomBtn.classList.toggle('active-btn', isNom);
+            }
+
+            kzSlider.oninput = function() { applyKzValue(parseFloat(this.value)); };
+            kzSquareBtn.onclick = () => applyKzValue(KZ_SQUARE);
+            kzNomBtn.onclick = () => applyKzValue(1.0);
+
+            document.getElementById('rain-speed').oninput = function() { rainSpeed = parseFloat(this.value); document.getElementById('val-rain').textContent = `${rainSpeed.toFixed(1)}x / ${Math.round(rainDensity * 100)}%`; };
+
+            document.getElementById('toggle-rain-btn').onclick = function() {
+                rainEnabled = !rainEnabled;
+                this.textContent = rainEnabled ? 'Фоновый поток: ВКЛ' : 'Фоновый поток: ВЫКЛ';
+                this.classList.toggle('active-btn', rainEnabled);
+            };
+            document.getElementById('reset-cam-btn').onclick = () => {
+                camera.position.set(0, 1.4, 14.5);
+                controls.target.set(0, 0, 0);
+                controls.update();
+            };
+
+            // ================================================================
+            // 3. ПРОФАЙЛЕР ВРЕМЕНИ КАДРА И ОСЦИЛЛОГРАФ ЯРКОСТИ ВИДЕОПОТОКА
+            // ================================================================
+            const perfCanvas = document.getElementById('perf-canvas');
+            const perfCtx = perfCanvas.getContext('2d');
+            const ftHistory = new Float32Array(85);
+            let ftCursor = 0;
+
+            function drawPerfSparkline(frameTimeMs) {
+                ftHistory[ftCursor] = frameTimeMs;
+                ftCursor = (ftCursor + 1) % ftHistory.length;
+                const w = perfCanvas.width, h = perfCanvas.height;
+                const maxScaleMs = 60.0;
+                perfCtx.clearRect(0, 0, w, h);
+
+                const targetY = h - (16.6 / maxScaleMs) * h;
+                perfCtx.strokeStyle = 'rgba(124, 141, 166, 0.35)';
+                perfCtx.lineWidth = 1;
+                perfCtx.beginPath();
+                perfCtx.moveTo(0, targetY);
+                perfCtx.lineTo(w, targetY);
+                perfCtx.stroke();
+
+                perfCtx.strokeStyle = sharedUniforms.uAntisymMode.value === 1 ? '#38bdf8' : '#fbbf24';
+                perfCtx.lineWidth = 1.5;
+                perfCtx.beginPath();
+                for (let i = 0; i < ftHistory.length; i++) {
+                    const idx = (ftCursor + i) % ftHistory.length;
+                    const val = Math.min(maxScaleMs, ftHistory[idx]);
+                    const x = (i / (ftHistory.length - 1)) * w;
+                    const y = h - (val / maxScaleMs) * (h - 4) - 2;
+                    if (i === 0) perfCtx.moveTo(x, y); else perfCtx.lineTo(x, y);
+                }
+                perfCtx.stroke();
+            }
+
+            const scopeCanvas = document.getElementById('scope-canvas');
+            const scopeCtx = scopeCanvas.getContext('2d');
+            const scopeSampleCanvas = document.createElement('canvas');
+            const scopeSampleCtx = scopeSampleCanvas.getContext('2d', { willReadFrequently: true });
+            scopeSampleCanvas.width = 85; scopeSampleCanvas.height = 32;
+
+            function drawLumaWaveform() {
+                const sw = scopeSampleCanvas.width, sh = scopeSampleCanvas.height;
+                const cw = scopeCanvas.width, ch = scopeCanvas.height;
+                try {
+                    scopeSampleCtx.drawImage(compositor.output.canvas, 0, 0, sw, sh);
+                    const data = scopeSampleCtx.getImageData(0, 0, sw, sh).data;
+                    scopeCtx.fillStyle = 'rgba(11, 15, 23, 0.65)';
+                    scopeCtx.fillRect(0, 0, cw, ch);
+
+                    scopeCtx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+                    scopeCtx.lineWidth = 1;
+                    for (let g = 1; g <= 3; g++) {
+                        const gy = (ch * g) / 4;
+                        scopeCtx.beginPath();
+                        scopeCtx.moveTo(0, gy);
+                        scopeCtx.lineTo(cw, gy);
+                        scopeCtx.stroke();
+                    }
+
+                    scopeCtx.fillStyle = 'rgba(56, 189, 248, 0.48)';
+                    for (let x = 0; x < sw; x++) {
+                        const px = (x / sw) * cw;
+                        for (let y = 0; y < sh; y++) {
+                            const i = (y * sw + x) * 4;
+                            const luma = (0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]) / 255.0;
+                            const py = ch - luma * (ch - 4) - 2;
+                            scopeCtx.fillRect(px, py, 2.5, 1.5);
+                        }
+                    }
+                } catch (err) {}
+            }
+
+            // ================================================================
+            // 4. ГЛАВНЫЙ ЦИКЛ РЕНДЕРА
+            // ================================================================
+            let frameCount = 0, lastFpsTime = performance.now(), lastFrameTime = performance.now();
+
+            function animate(now) {
+                requestAnimationFrame(animate);
+                const dt = now - lastFrameTime;
+                lastFrameTime = now;
+                const timeSec = now * 0.001;
+
+                sharedUniforms.uTime.value = timeSec;
+                fieldPassUniforms.uTime.value = timeSec;
+                controls.update();
+
+                const rowCount = Math.ceil(rainCanvas.height / cellSize);
+                drawMatrixRain(timeSec, rowCount);
+
+                if (!hasUserVideo) updateFallbackVideo(timeSec);
+                const sourceA = (hasUserVideo && video.readyState >= 2) ? video : vCanvas;
+                const effectiveDensity = compositorMode === 'none' ? 0.0 : compDensity;
+
+                compositor.renderFrame(sourceA, videoB, {
+                    mode: compositorMode, cellSize: compCellSize, density: effectiveDensity,
+                    speed: rainSpeed, headGlow: 0.35, videoFit: 'cover'
+                }, timeSec);
+                compositorTex.needsUpdate = true;
+
+                // Проход №1: расчёт поля Сфирали на GPU в 256x512 (50% пикселей) или 512x512 (100%)
+                const activeTarget = sharedUniforms.uAntisymMode.value === 1 ? rtHalfField : rtFullField;
+                renderer.setRenderTarget(activeTarget);
+                renderer.render(fieldPassScene, fieldPassCamera);
+                renderer.setRenderTarget(null);
+
+                if (primitivesGroup.visible) {
+                    primItems.forEach(item => {
+                        if (!item.mesh.visible) return;
+                        item.mesh.rotation.x += item.spin.x;
+                        item.mesh.rotation.y += item.spin.y;
+                    });
+                } else if (customModelGroup) {
+                    customModelGroup.rotation.y += 0.01;
+                }
+
+                // Проход №2: рендер 3D-сцены с чтением готового поля и антисимметричной сборкой
+                renderer.render(scene, camera);
+                drawPerfSparkline(dt);
+
+                if (frameCount % 3 === 0) {
+                    drawLumaWaveform();
+                    document.getElementById('comp-cells-tag').textContent = `ЯЧЕЕК: ${compositor.stats.activeCells}`;
+                }
+
+                frameCount++;
+                if (now - lastFpsTime >= 500) {
+                    document.getElementById('fps-val').textContent = Math.round((frameCount * 1000) / (now - lastFpsTime));
+                    document.getElementById('ms-val').textContent = dt.toFixed(1);
+                    document.getElementById('tris-val').textContent = renderer.info.render.triangles.toLocaleString('ru-RU');
+                    frameCount = 0;
+                    lastFpsTime = now;
+                }
+            }
+
+            resizeRainCanvas();
+            initRepoModelsCatalog();
+            animate(performance.now());
+
+            window.addEventListener('resize', () => {
+                resizeRainCanvas();
+                const w = Math.max(1, stage.clientWidth);
+                const h = Math.max(1, stage.clientHeight);
+                camera.aspect = w / h;
+                camera.updateProjectionMatrix();
+                renderer.setSize(w, h);
+            });
+        }
+
+        bootstrapThreeEngine();
+    </script>
+</body>
+</html>
